@@ -1,7 +1,7 @@
 {
   "name": "hypergrok",
   "version": "1.12.0",
-  "commit": "57d4d7b2f6ccd194a451dc2d70620ffe690cce44",
+  "commit": "f429489bda2c1f9c02492499b4feea0fda958974",
   "description": "Hyperliquid trading desk skills for research, risk, execution and review: seventeen skills and the desk approval rule. Starts on public market data; a trade needs a Risk PASS and your approval by ticket id.",
   "contextFileName": "GEMINI.md"
 }

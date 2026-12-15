@@ -12,7 +12,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/ktnolesman78-inContact/hypergrok-trading-desk.git",
-        "ref": "57d4d7b2f6ccd194a451dc2d70620ffe690cce44"
+        "ref": "f429489bda2c1f9c02492499b4feea0fda958974"
       },
       "homepage": "https://andrewwilkinson.io/tools/hypergrok/",
       "keywords": ["hypergrok", "hyperliquid", "trading desk", "grok bot"],

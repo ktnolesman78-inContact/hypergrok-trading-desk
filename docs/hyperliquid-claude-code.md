@@ -31,7 +31,7 @@ Ask the desk for a market brief, for example "Brief me on ETH". The reads use Hy
 
 ```bash
 git clone https://github.com/ktnolesman78-inContact/hypergrok-trading-desk.git
-cd hypergrok-trading-desk && git checkout 57d4d7b2f6ccd194a451dc2d70620ffe690cce44 && git rev-parse --verify HEAD
+cd hypergrok-trading-desk && git checkout f429489bda2c1f9c02492499b4feea0fda958974 && git rev-parse --verify HEAD
 cd hypergrok-trading-desk
 python3 scripts/opening_bell.py --coin ETH
 ```

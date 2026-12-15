@@ -9,7 +9,7 @@
   "homepage": "https://andrewwilkinson.io/tools/hypergrok/",
   "repository": "https://github.com/galleonlabs/hypergrok-trading-desk",
   "license": "MIT",
-  "commit": "57d4d7b2f6ccd194a451dc2d70620ffe690cce44",
+  "commit": "f429489bda2c1f9c02492499b4feea0fda958974",
   "keywords": ["hyperliquid", "trading-desk", "agents", "grok-bot", "agent-skills"],
   "hooks": "./hooks/exchange-write-gate.json"
 }

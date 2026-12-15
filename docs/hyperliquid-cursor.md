@@ -8,7 +8,7 @@ Clone the reviewed release:
 
 ```bash
 git clone https://github.com/ktnolesman78-inContact/hypergrok-trading-desk.git
-cd hypergrok-trading-desk && git checkout 57d4d7b2f6ccd194a451dc2d70620ffe690cce44 && git rev-parse --verify HEAD
+cd hypergrok-trading-desk && git checkout f429489bda2c1f9c02492499b4feea0fda958974 && git rev-parse --verify HEAD
 ```
 
 Open the `hypergrok-trading-desk` folder in Cursor and enable the plugin; `.cursor-plugin/plugin.json` points it at the skills, roles and rules. The plugin is also listed on [cursor.directory](https://cursor.directory/plugins/hypergrok).

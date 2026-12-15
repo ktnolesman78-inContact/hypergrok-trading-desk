@@ -5,7 +5,7 @@ HyperGrok gives Codex a Hyperliquid trading desk: seventeen agent skills for res
 ## Install
 
 ```bash
-codex plugin marketplace add ktnolesman78-inContact/hypergrok-trading-desk@57d4d7b2f6ccd194a451dc2d70620ffe690cce44
+codex plugin marketplace add ktnolesman78-inContact/hypergrok-trading-desk@f429489bda2c1f9c02492499b4feea0fda958974
 codex plugin add hypergrok@hypergrok
 ```
 
@@ -26,7 +26,7 @@ Ask for a market brief, for example "Brief me on ETH". The reads use Hyperliquid
 
 ```bash
 git clone https://github.com/ktnolesman78-inContact/hypergrok-trading-desk.git
-cd hypergrok-trading-desk && git checkout 57d4d7b2f6ccd194a451dc2d70620ffe690cce44 && git rev-parse --verify HEAD
+cd hypergrok-trading-desk && git checkout f429489bda2c1f9c02492499b4feea0fda958974 && git rev-parse --verify HEAD
 cd hypergrok-trading-desk
 python3 scripts/opening_bell.py --coin ETH
 ```
