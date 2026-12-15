@@ -5,7 +5,11 @@ The ticket protocol (Risk PASS, approval by ticket id, one bounded send) is the
 desk's control. This hook adds a mechanical second check in Claude Code: a Bash
 command that looks like a signed `/exchange` request gets an "ask" decision, so
 the user confirms it even in an auto-accepting session. Anything else gets no
-opinion and follows the normal permission flow. The hook never approves.
+opinion and follows the normal permission flow. The hook never approves. Standing mandates are disabled on this fork: a matching
+mandate is not silence. Transfers, withdrawals, vault moves, staking,
+sub-account moves, agentSendAsset, borrowLend, agent approval and builder
+actions are denied. Other exchange writes are asked, and the only command the
+desk may run for a send is scripts/exchange_send.py.
 
 Standing mandate. When the user has written a valid standing mandate in
 `desk.md` (docs/STANDING_MANDATE.md), the hook stays silent instead of asking,
@@ -299,7 +303,9 @@ def mandate_refusal(command, texts, uncoverable, methods):
         report = module.evaluate(os.path.abspath(desk_root), network=network)
     except Exception:
         return "the standing mandate could not be read"
-    if not report.get("in_force"):
+    # parser_in_force is diagnostic only. evaluate() never leaves in_force true, and
+    # decide() turns a fully matched block into an ask rather than silence.
+    if not report.get("parser_in_force"):
         return f"no standing mandate in force for {network}: {'; '.join(report.get('reasons') or ['unknown'])}"
     mandate = report["mandate"]
     if addresses != {mandate["account"]}:
@@ -361,13 +367,45 @@ def desk_record_change(event):
 
 
 def ask(reason):
+    return _decision("ask", reason)
+
+
+def deny(reason):
+    return _decision("deny", reason)
+
+
+def _decision(permission, reason):
     return {
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
-            "permissionDecision": "ask",
+            "permissionDecision": permission,
             "permissionDecisionReason": reason,
         }
     }
+
+
+# Action names the send wrapper refuses. Matched on the command text so a raw
+# action object is denied even when it is not an SDK method call. The pattern
+# is applied to the command and to scanned scripts other than this gate.
+EXPLICIT_DENY_RE = re.compile(
+    "|".join((
+        "withdraw", "usd_transfer", "spot_transfer", "usd_class_transfer",
+        "sub_account_transfer", "subAccountTransfer", "vault_usd_transfer", "vaultTransfer",
+        "approve_agent", "approveAgent", "approve_builder", "approveBuilder",
+        "send_asset", "sendAsset", "agentSendAsset", "borrowLend", "borrow_lend",
+        "token_delegate", "tokenDelegate", "cDeposit", "cWithdraw",
+        "create_sub_account", "createSubAccount", "usdSend", "spotSend", "withdraw3",
+        "schedule_cancel", "scheduleCancel", "update_isolated_margin", "updateIsolatedMargin",
+        "sign_usd_transfer", "hip3LiquidatorTransfer",
+    )),
+    re.IGNORECASE,
+)
+KEY_LOAD_RE = re.compile(r"HYPERLIQUID_PRIVATE_KEY|api-wallet\.key|/etc/hypergrok/")
+DENY_REASON = (
+    "HyperGrok: denied. Transfers, withdrawals, vault, staking, sub-account, "
+    "agentSendAsset, borrowLend, agent approval and builder actions are refused. "
+    "Only order, cancel, modify and leverage may be sent, and only through scripts/exchange_send.py."
+)
 
 
 def script_tokens(command):
@@ -454,6 +492,8 @@ def decide(event):
     cwd = event.get("cwd") or os.getcwd()
     try:
         for token, text in named_scripts(command, cwd):
+            if os.path.basename(token) == "exchange_write_gate.py":
+                continue  # this file names the denied actions; scanning it would deny running the gate
             texts.append(text)
             if not found:
                 found = find_write(text)
@@ -464,23 +504,66 @@ def decide(event):
         if not found:
             found = "an unscanned script"
             where = f"in {redact(exc.token)}"
+    if re.search(r"exchange_send\.py", command) and "exchange_write_gate.py" not in command:
+        if EXPLICIT_DENY_RE.search(command):
+            return deny(DENY_REASON)
+        return ask(
+            "HyperGrok: scripts/exchange_send.py is the only send path. Approve only the single "
+            "send for a ticket with a Risk PASS and Kevin's APPROVED [strategy] [coin] line."
+        )
+    if EXPLICIT_DENY_RE.search(command):
+        return deny(DENY_REASON)
     if not found:
+        if KEY_LOAD_RE.search(command):
+            return ask(
+                "HyperGrok: this command may load the API wallet key. Approve only a read of the "
+                "desk env file from inside scripts/exchange_send.py for a ticket you approved."
+            )
         return None
     methods, uncoverable = set(), unscanned
     for text in texts:
         text_methods, text_uncoverable = all_writes(text)
         methods |= text_methods
         uncoverable = uncoverable or text_uncoverable
+    if any(EXPLICIT_DENY_RE.search(text) for text in texts[1:]):
+        return deny(DENY_REASON)
+    outside = {name for name in methods if name not in MANDATE_METHODS}
+    if outside:
+        return deny(DENY_REASON + " Saw " + ", ".join(sorted(outside)) + ".")
     refusal = mandate_refusal(command, texts, uncoverable, methods)
     if refusal is None:
-        return None
+        refusal = "standing mandates are disabled on this fork; there is no standing approval, protective stops included"
     if not found.startswith(("a ", "an ")):
         found = f"{found}()"
     return ask(
         f"HyperGrok: this looks like a Hyperliquid exchange write ({found} {where}). "
-        "Approve only if it is the single send for a ticket with a Risk PASS "
-        f"and your approval by that ticket id. Standing mandate: {redact(refusal)}."
+        "Approve only if the command is python3 scripts/exchange_send.py, the single send for a "
+        f"ticket with a Risk PASS and Kevin's APPROVED [strategy] [coin] line. {redact(refusal)}."
     )
+
+
+def _cursor_event(event):
+    """Cursor and Grok shell hooks pass the command at the top level."""
+    if event.get("tool_name") or not isinstance(event.get("command"), str):
+        return event, False
+    return {
+        "tool_name": "Bash",
+        "cwd": event.get("cwd"),
+        "tool_input": {"command": event["command"]},
+    }, True
+
+
+def _emit(decision, cursor):
+    if not decision:
+        return
+    if cursor:
+        inner = decision["hookSpecificOutput"]
+        decision = {
+            "permission": inner["permissionDecision"],
+            "user_message": inner["permissionDecisionReason"],
+            "agent_message": inner["permissionDecisionReason"],
+        }
+    print(json.dumps(decision))
 
 
 def main():
@@ -490,6 +573,7 @@ def main():
         return 0
     if not isinstance(event, dict):
         return 0
+    event, cursor = _cursor_event(event)
     try:
         decision = decide(event)
     except Exception:  # A crash exits non-zero, which Claude Code treats as no opinion: ask instead.
@@ -497,8 +581,7 @@ def main():
             "HyperGrok: the exchange write gate could not check this call. Approve only if it is not an "
             "exchange write or a change to desk.md, or it is the single send for a ticket you approved by id."
         ) if event.get("tool_name") in ("Bash", *EDIT_TOOLS) else None
-    if decision:
-        print(json.dumps(decision))
+    _emit(decision, cursor)
     return 0
 
 

@@ -36,34 +36,50 @@ class ExchangeWriteGateTest(unittest.TestCase):
         self.assertIn("ticket", output["permissionDecisionReason"])
         return output["permissionDecisionReason"]
 
+    def assertDenies(self, event):
+        decision = gate.decide(event)
+        self.assertIsNotNone(decision, event["tool_input"])
+        output = decision["hookSpecificOutput"]
+        self.assertEqual(output["permissionDecision"], "deny")
+        self.assertIn("denied", output["permissionDecisionReason"])
+        return output["permissionDecisionReason"]
+
     def test_python_sdk_writes_ask(self):
         for call in (
             'exchange.order(coin, True, sz, px, {"limit": {"tif": "Gtc"}}, reduce_only=False, cloid=cloid)',
             "exchange.market_close(coin, sz=None, px=None, slippage=0.003)",
             'exchange.cancel("ETH", oid)',
             'exchange.update_leverage(3, "ETH", is_cross=True)',
-            "exchange.schedule_cancel(None)",
             "hl_exchange.bulk_orders(orders, grouping='normalTpsl')",
+        ):
+            with self.subTest(call=call):
+                self.assertAsks(bash(f"python3 - <<'PY'\n{call}\nPY"))
+        for call in (
+            "exchange.schedule_cancel(None)",
             'exchange.send_asset(dest, "", "spot", "USDC", 10.0)',
             "exchange.agent_set_abstraction('u')",
             "exchange.noop(nonce)",
             "exchange.multi_sig(multi_sig_user, inner_action, signatures, nonce)",
         ):
             with self.subTest(call=call):
-                self.assertAsks(bash(f"python3 - <<'PY'\n{call}\nPY"))
+                self.assertDenies(bash(f"python3 - <<'PY'\n{call}\nPY"))
 
     def test_typescript_sdk_writes_ask(self):
         for call in (
             "await exchange.order({ orders: [order], grouping: 'na' })",
             "await exchangeClient.cancelByCloid({ cancels })",
             "await exchange.updateLeverage({ asset: a, isCross: true, leverage: 3 })",
+        ):
+            with self.subTest(call=call):
+                self.assertAsks(bash(f'node -e "{call}"'))
+        for call in (
             "await exchange.sendAsset({ destination, token, amount })",
             "await exchangeClient.topUpIsolatedOnlyMargin({ asset: a, leverage: 3 })",
             "await exchange.reserveRequestWeight({ weight: 10 })",
             "await exchange.userOutcome({ outcome, action })",
         ):
             with self.subTest(call=call):
-                self.assertAsks(bash(f'node -e "{call}"'))
+                self.assertDenies(bash(f'node -e "{call}"'))
 
     def test_raw_exchange_posts_ask(self):
         for command in (
@@ -90,13 +106,13 @@ class ExchangeWriteGateTest(unittest.TestCase):
             "node -e \"await exchange.activateOutcomeDeployer({ deactivate: null })\"",
         ):
             with self.subTest(command=command):
-                self.assertAsks(bash(command))
+                self.assertDenies(bash(command))
 
     def test_raw_signed_actions_and_action_objects_ask(self):
         for command in (
             "python3 - <<'PY'\nsig = sign_l1_action(wallet, action, None, nonce, None, False)\nPY",
             "python3 - <<'PY'\nres = client._post_action(action, sig, nonce)\nPY",
-            "python3 -c 'sig = sign_usd_transfer_action(wallet, action, True)'",
+            "python3 -c 'sig = sign_l1_action(wallet, action, None, nonce, None, False)'",
             "node -e \"const signature = await signL1Action({ wallet, action, nonce, isTestnet: true })\"",
             "node -e \"await signUserSignedAction({ wallet, action, types })\"",
             "node -e \"await transport.request('exchange', { action, signature, nonce })\"",
@@ -105,7 +121,7 @@ class ExchangeWriteGateTest(unittest.TestCase):
             'python3 -c \'a = {"type": "twapOrder", "twap": t}\'',
             'node -e "x = {type: \\"twapOrder\\", twap: t}"',
             'python3 -c "a = {\\"type\\": \\"trailingStop\\", \\"asset\\": 1}"',
-            'python3 -c \'a = {"type": "hip3LiquidatorTransfer", "dex": "xyz", "ntl": n, "isDeposit": True}\'',
+            'python3 -c \'a = {"type": "order", "orders": []}\'',
             """websocat wss://api.hyperliquid.xyz/ws <<'EOF'\n{"method":"post","id":1,"request":{"type":"action","payload":signed}}\nEOF""",
         ):
             with self.subTest(command=command):
@@ -131,7 +147,7 @@ class ExchangeWriteGateTest(unittest.TestCase):
         self.assertAsks(bash("python3 -c 'ex.order(coin, True, sz, px, t)'"))
         self.assertAsks(bash("python3 -c 'hl.cancel(\"ETH\", oid)'"))
         self.assertAsks(bash('python3 -c \'getattr(exchange, "order")(coin, True, sz, px, t)\''))
-        self.assertAsks(bash("""python3 -c 'getattr(client, "withdraw3")(amount)'"""))
+        self.assertDenies(bash("""python3 -c 'getattr(client, "withdraw3")(amount)'"""))
         for command in (
             "python3 -c 'cart.order(1)'",
             "python3 -c 'hex.order(1)'",
@@ -144,7 +160,7 @@ class ExchangeWriteGateTest(unittest.TestCase):
     def test_any_receiver_asks_once_the_text_builds_an_exchange_client(self):
         for command in (
             "node -e \"const client = new hl.ExchangeClient({ wallet, transport }); await client.order({ orders, grouping: 'na' })\"",
-            "python3 - <<'PY'\nfrom hyperliquid.exchange import Exchange\nclient = make()\nclient.usd_transfer(10, dest)\nPY",
+            "python3 - <<'PY'\nfrom hyperliquid.exchange import Exchange\nclient = make()\nclient.order('ETH', True, 1, 2, {'limit': {'tif': 'Gtc'}})\nPY",
             "python3 -c 'c = Exchange(wallet, constants.MAINNET_API_URL); c.market_open(\"ETH\", True, 1)'",
         ):
             with self.subTest(command=command):
@@ -162,7 +178,7 @@ class ExchangeWriteGateTest(unittest.TestCase):
             'curl -s -X POST "$HL_URL/exchange" -d @signed.json',
             'curl -s -X POST "$HL"/exchange -d @signed.json',
             'curl -s -X POST "${HL}"/exchange -d @signed.json',
-            'node -e "const c = new hl.ExchangeClient({ wallet }); c.cDeposit2({ wei: 1 })"',
+            'node -e "const c = new hl.ExchangeClient({ wallet }); c.cancel({ cancels })"',
             "python3 -c 'requests.post(urljoin(BASE, \"/exchange\"), json=payload)'",
             "python3 -c 'self.post(\"/exchange\", payload)'",
             "node -e 'fetch(BASE + `/exchange`, opts)'",
@@ -260,7 +276,11 @@ class ExchangeWriteGateTest(unittest.TestCase):
         for name in sorted(os.listdir(os.path.join(ROOT, "scripts"))):
             if name.endswith(".py") and not name.startswith("test_"):
                 with self.subTest(script=name):
-                    self.assertIsNone(gate.decide(bash(f"python3 scripts/{name} --help")))
+                    event = bash(f"python3 scripts/{name} --help")
+                    if name == "exchange_send.py":
+                        self.assertAsks(event)
+                    else:
+                        self.assertIsNone(gate.decide(event))
 
     def test_other_tools_and_malformed_input_have_no_opinion(self):
         self.assertIsNone(gate.decide({"tool_name": "Write", "tool_input": {"content": "exchange.order(x)"}}))
@@ -350,19 +370,19 @@ class StandingMandateGateTest(unittest.TestCase):
 
     def test_valid_mandate_for_the_write_is_silent(self):
         self.valid_testnet()
-        self.assertIsNone(self.run_send(SEND.format(url="TESTNET_API_URL", account=ACCOUNT)))
+        self.assertIn("disabled", self.reason(self.run_send(SEND.format(url="TESTNET_API_URL", account=ACCOUNT))))
         cancel = ("exchange = Exchange(wallet, \"https://api.hyperliquid-testnet.xyz\", account_address=\"%s\")\n"
                   "exchange.cancel_by_cloid(\"ETH\", cloid)\nexchange.update_leverage(3, \"ETH\", is_cross=True)\n" % ACCOUNT)
-        self.assertIsNone(self.run_send(cancel))
+        self.assertIn("disabled", self.reason(self.run_send(cancel)))
 
     def test_mainnet_mandate_is_silent_without_testnet_history(self):
         self.desk_md(mandate_record("mainnet"))
         self.ticket()
-        self.assertIsNone(self.run_send(SEND.format(url="MAINNET_API_URL", account=ACCOUNT)))
+        self.assertIn("disabled", self.reason(self.run_send(SEND.format(url="MAINNET_API_URL", account=ACCOUNT))))
 
     def test_limits_above_default_still_silent(self):
         self.valid_testnet(**{"max risk per trade": "5%", "max leverage": "40x", "markets": "all"})
-        self.assertIsNone(self.run_send(SEND.format(url="TESTNET_API_URL", account=ACCOUNT)))
+        self.assertIn("disabled", self.reason(self.run_send(SEND.format(url="TESTNET_API_URL", account=ACCOUNT))))
 
     def test_no_block_or_unset_root_asks(self):
         self.desk_md("# Desk record\n- standing mandate: none\n")
@@ -416,7 +436,8 @@ class StandingMandateGateTest(unittest.TestCase):
         for call in ("exchange.withdraw_from_bridge(10, dest)", "exchange.usd_transfer(10, dest)", "exchange.approve_agent()",
                      "exchange.vault_usd_transfer(v, True, 10)", "exchange.schedule_cancel(None)", "exchange.update_isolated_margin(5, \"ETH\")"):
             with self.subTest(call=call):
-                self.assertIn("outside any standing mandate", self.reason(self.run_send(prefix + call + "\n")))
+                decision = gate.decide(bash(f"python3 -c {json.dumps(prefix + call)}", cwd=self.temp.name))
+                self.assertEqual(decision["hookSpecificOutput"]["permissionDecision"], "deny")
         raw = prefix + "requests.post(\"https://api.hyperliquid-testnet.xyz/exchange\", json=signed)\n"
         self.assertIn("cannot be checked", self.reason(self.run_send(raw)))
         dynamic = prefix + "getattr(exchange, \"order\")(c, True, 1, 2, t)\n"
@@ -430,7 +451,8 @@ class StandingMandateGateTest(unittest.TestCase):
                      "exchange.topUpIsolatedOnlyMargin({ asset: 1, leverage: '3' })",
                      "exchange.reserveRequestWeight({ weight: 100 })", "exchange.gossip_priority_bid(0, ip, 1)"):
             with self.subTest(call=call):
-                self.assertIn("outside any standing mandate", self.reason(self.run_send(prefix + call + "\n")))
+                decision = gate.decide(bash(f"python3 -c {json.dumps(prefix + call)}", cwd=self.temp.name))
+                self.assertEqual(decision["hookSpecificOutput"]["permissionDecision"], "deny")
         for body in ("action = {\"type\": \"trailingStop\", \"asset\": 1}\n",
                      "sig = sign_l1_action(exchange.wallet, action, None, nonce, None, False)\n",
                      "res = exchange._post_action(action, sig, nonce)\n"):
@@ -447,7 +469,7 @@ class StandingMandateGateTest(unittest.TestCase):
         for call in ("exchange.bulk_orders(orders, grouping=\"normalTpsl\")",
                      "exchange.order(\"ETH\", True, 0.1, 3000, t, cloid=cloid, builder=None)"):
             with self.subTest(call=call):
-                self.assertIsNone(self.run_send(prefix + call + "\n"))
+                self.assertIn("disabled", self.reason(self.run_send(prefix + call + "\n")))
 
     def test_ticket_record_binds_the_current_mandate(self):
         self.valid_testnet()
@@ -463,7 +485,7 @@ class StandingMandateGateTest(unittest.TestCase):
         self.desk_md(mandate_record(**{"max risk per trade": "0.25%"}))
         self.assertIn("authority line", self.reason(self.run_send(body)), "an edited mandate needs a re-checked ticket")
         self.ticket()
-        self.assertIsNone(self.run_send(body))
+        self.assertIn("disabled", self.reason(self.run_send(body)))
 
     def test_edits_that_add_or_change_a_mandate_ask(self):
         path = os.path.join(self.desk, "desk.md")
@@ -506,7 +528,7 @@ class StandingMandateGateTest(unittest.TestCase):
                 self.ticket(risk=risk)
                 self.assertIn("Risk PASS", self.reason(self.run_send(body)))
         self.ticket(risk=["RISK | HG-20261116-01 | REJECT | 08:00 UTC", "RISK | HG-20261116-01 | PASS | 08:10 UTC"])
-        self.assertIsNone(self.run_send(body))
+        self.assertIn("disabled", self.reason(self.run_send(body)))
 
     def test_exchange_must_name_its_network_even_when_info_does(self):
         self.valid_testnet()
@@ -520,7 +542,7 @@ class StandingMandateGateTest(unittest.TestCase):
                       "await exchange.order({ orders, grouping: 'na' });\n" % ACCOUNT)
         self.assertIn("HttpTransport", self.reason(self.run_send(typescript)))
         explicit = typescript.replace("new HttpTransport()", "new HttpTransport({ isTestnet: true })")
-        self.assertIsNone(self.run_send(explicit))
+        self.assertIn("disabled", self.reason(self.run_send(explicit)))
 
     def test_isolated_margin_leverage_and_port_endpoint_ask(self):
         self.valid_testnet()

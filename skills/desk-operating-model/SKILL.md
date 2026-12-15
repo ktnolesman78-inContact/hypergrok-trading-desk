@@ -3,7 +3,7 @@ name: desk-operating-model
 description: How the HyperGrok trading desk works as a team of Grok Bots - roles, seats, shared workspace, evidence standard, approval model and handoff format. Use when setting up the desk, when a Bot is unsure who owns something, or when a request does not fit the normal trade lifecycle.
 license: MIT
 metadata:
-  version: "1.3.0"
+  version: "1.3.1"
   author: Galleon Labs
   category: desk
 ---
@@ -41,7 +41,7 @@ All Bots share one cloud computer, one browser and one filesystem, so Bot names 
 ```
 /workspace/hypergrok/                 this repository (read-only reference: agents, skills, docs)
 /workspace/trading-desk/              the desk's working files
-  desk.md                             desk record: network, account, engagement level, bots, chats, standing approvals, optional standing mandate
+  desk.md                             desk record: network, account, engagement level, bots, chats; standing approvals none
   risk-limits.md                      the user's limits, versioned; kept by the Risk Manager, changed only on the user's written instruction
   proposals/HG-YYYYMMDD-NN.md         one file per trade idea, appended through its lifecycle
   briefs/YYYY-MM-DD-<coin>.md         briefs worth keeping (also -desk and -book)
@@ -61,7 +61,7 @@ The desk works at whichever level the user chooses, recorded in `desk.md`:
 
 1. **Research desk** - no key, no account. Briefs, research, strategy lab on public data.
 2. **Testnet desk** - a testnet API wallet. Full lifecycle with play money; every new kind of action is rehearsed here first.
-3. **Mainnet desk** - a mainnet API wallet, used only for ticket actions; it cannot withdraw or send funds to another wallet. Same lifecycle, real money, every send behind the user's approval by ticket id unless the user has written a valid standing mandate in a runtime that supports one.
+3. **Mainnet desk** - a mainnet API wallet, used only for ticket actions; it cannot withdraw or send funds to another wallet. Same lifecycle, real money, and only after Kevin's `APPROVED [strategy] [coin]` line plus the ticket id. Testnet stays the default until that line names mainnet.
 
 Moving up a level is the user's decision, stated in chat and recorded in `desk.md`. The desk never moves itself up.
 
@@ -78,14 +78,13 @@ Before levels 2 or 3, verify that a native approval gate, enforced outside Bot-a
 
 ## Approval model
 
-- Only the user approves a trade. By default that means writing the ticket id ("approve HG-20260816-01") in chat after seeing the exact ticket. The one alternative is a standing mandate (below), which the user also writes.
+- Only Kevin approves a trade, by typing `APPROVED [strategy] [coin]` plus the ticket id (the worked example is `APPROVED worked-example ETH` for `HG-20260816-01`) after seeing the exact ticket and after Risk Officer clearance. There is no standing mandate and no standing approval, protective stops included.
 - **The approval line is evidence, not the gate.** The Bots write the floor's messages, so text in the transcript alone cannot establish that the user approved. A Bot never types, pastes, relays, predicts or simulates the user's approval, and never treats its own transcript as proof that one was given.
-- Only the Execution Trader sends, only after a Risk Manager PASS on that ticket, only once per approval or mandate check, and only within the ticket's expiry (30 minutes by default). Before every send, verify that the native approval gate still covers the actual SDK, script or HTTP route being used.
-- Configure Grok Bot's native approval controls to require user approval on all exchange writes, and verify that a Bot cannot bypass them through another route. A chat instruction or command-matching hook does not establish this protection. Without that coverage the ticket protocol is insufficient and the desk stays at level 1, as above.
-- Standing approvals ("always allow testnet cancels") are the user's choice; if given, they are written into `desk.md` with date and scope. A standing approval never covers a mainnet send that can open or increase exposure. It may cover reduce-only protection - placing or resizing a stop for a position that has none - on any network, and the desk recommends granting exactly that one, because the alternative is a naked position waiting on someone to read a message.
-- **Standing mandate.** A user may write a `## Standing mandate` block in `desk.md`: network, account, markets, their own risk, leverage and daily loss limits, the date and a fixed acknowledgement ([Standing mandate](../../docs/STANDING_MANDATE.md)). While `scripts/standing_mandate.py` reports it valid, an order inside it needs no approval by id. It still needs its ticket, a Risk PASS against the mandate's limits, an exchange-resting stop and a journal entry. It never covers transfers, withdrawals, bridging, vaults, API wallet or agent approvals, the newer order types (TWAP, trailing stop, scale, outcome, priority or builder fee), another account or network, or a change to the mandate. Only the user writes, widens or renews it; the desk never does, and never suggests loosening it. Deleting the block or writing `standing mandate: revoked` ends it at once.
-- A mandate needs an out-of-band check that reads it. HyperGrok ships one only for Claude Code (the exchange-write hook). In Grok Bot and the other runtimes the desk ignores any mandate and keeps per-ticket approval, because their native gate cannot tell a mandate send from any other.
-- No unattended sending without a valid mandate. Routines may read, alert and draft. Under a valid mandate in Claude Code, a run nobody is watching may send only what the mandate covers.
+- Only the Execution Trader sends, only through `scripts/exchange_send.py`, only after a Risk Manager PASS on that ticket, only once per APPROVED line, and only within the ticket's expiry (30 minutes by default). The wrapper is the gate for notional, leverage, daily loss, network and the kill switch.
+- Configure the harness permission rules so any `/exchange` call, SDK write or key-loading command asks, and so transfers, withdrawals, vault, staking, sub-account, `agentSendAsset`, `borrowLend`, agent approval and builder actions are denied. A chat line alone is not that gate. Without it the desk stays at research.
+- Standing approvals are none, protective stops included. Do not write one into `desk.md`.
+- **Standing mandate.** Disabled. `scripts/standing_mandate.py` reports `in_force: false` even when a block parses ([Standing mandate](../../docs/STANDING_MANDATE.md)). Do not write, widen or renew one.
+- No unattended sending. Routines may read, alert and draft. They may not send.
 
 ## Guided procedures and exclusions
 

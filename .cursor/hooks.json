@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeShellExecution": [
+      {
+        "command": "python3 hooks/exchange_write_gate.py"
+      }
+    ]
+  }
+}

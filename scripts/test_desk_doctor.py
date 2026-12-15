@@ -271,7 +271,7 @@ class DeskDoctorTest(unittest.TestCase):
                  f"- written: {today}\n- acknowledgement: " + standing_mandate.ACKNOWLEDGEMENT.format(network="testnet") + "\n")
         cases = (
             ("- standing mandate: none\n", "PASS", "none"),
-            ("# Desk record\n\n" + block, "PASS", "above the default ceilings: max risk per trade"),
+            ("# Desk record\n\n" + block, "FAIL", "standing mandates are disabled"),
             ("# Desk record\n\n" + block.replace("- max leverage: 5x\n", ""), "FAIL", "max leverage: missing"),
             ("# Desk record\n\n" + block + "- standing mandate: revoked\n", "PASS", "revoked"),
         )

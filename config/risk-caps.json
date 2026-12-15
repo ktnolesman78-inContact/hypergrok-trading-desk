@@ -1,0 +1,8 @@
+{
+  "max_notional_usd": 10000,
+  "max_leverage": 20,
+  "max_daily_loss_usd": 1000,
+  "max_risk_per_trade_pct": 2,
+  "max_total_open_risk_pct": 6,
+  "comment": "Fork defaults from the desk ceilings (20x, 2% risk, 6% open risk) plus hard dollar caps. Tighten this file; the send wrapper refuses anything above it."
+}

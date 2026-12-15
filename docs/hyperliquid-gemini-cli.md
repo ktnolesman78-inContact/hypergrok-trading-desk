@@ -5,7 +5,7 @@ HyperGrok is a Gemini CLI extension for Hyperliquid: seventeen agent skills for 
 ## Install
 
 ```bash
-gemini extensions install https://github.com/galleonlabs/hypergrok-trading-desk
+gemini extensions install https://github.com/ktnolesman78-inContact/hypergrok-trading-desk --ref 57d4d7b2f6ccd194a451dc2d70620ffe690cce44
 ```
 
 Gemini CLI installs the latest GitHub release. The extension manifest is `gemini-extension.json`. Manifest validation is covered by the repository checks; a native installation of the current release has not been verified.
@@ -25,7 +25,8 @@ The Claude Code exchange-write hook does not load in Gemini CLI.
 Ask for a market brief, for example "Brief me on ETH". The reads use Hyperliquid's public `/info` endpoint, with no wallet or account. The same read works from a terminal:
 
 ```bash
-git clone --depth 1 --branch v1.11.0 https://github.com/galleonlabs/hypergrok-trading-desk.git
+git clone https://github.com/ktnolesman78-inContact/hypergrok-trading-desk.git
+cd hypergrok-trading-desk && git checkout 57d4d7b2f6ccd194a451dc2d70620ffe690cce44 && git rev-parse --verify HEAD
 cd hypergrok-trading-desk
 python3 scripts/opening_bell.py --coin ETH
 ```

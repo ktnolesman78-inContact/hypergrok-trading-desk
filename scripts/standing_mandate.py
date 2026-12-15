@@ -391,7 +391,13 @@ def suspended_today(desk_root: str, today: dt.date) -> bool:
         return False
 
 
-def evaluate(desk_root: str, today: dt.date | None = None, network: str | None = None, account: str | None = None) -> dict:
+DISABLED_REASON = (
+    "standing mandates are disabled on this fork; every send needs Kevin's "
+    "APPROVED [strategy] [coin] line and the ticket id"
+)
+
+
+def _parse_mandate(desk_root: str, today: dt.date | None = None, network: str | None = None, account: str | None = None) -> dict:
     today = today or dt.datetime.now(dt.timezone.utc).date()
     record = os.path.join(desk_root, "desk.md")
     report = {"schema_version": 1, "mode": "read-only", "desk_record": record, "date_utc": today.isoformat(),
@@ -448,6 +454,18 @@ def evaluate(desk_root: str, today: dt.date | None = None, network: str | None =
     return report
 
 
+def evaluate(desk_root: str, today: dt.date | None = None, network: str | None = None, account: str | None = None) -> dict:
+    """Parse a mandate block, then refuse to treat any block as authority to send."""
+    report = _parse_mandate(desk_root, today=today, network=network, account=account)
+    report["parser_verdict"] = report["verdict"]
+    report["parser_in_force"] = bool(report["in_force"])
+    report["in_force"] = False
+    if report["verdict"] == "valid":
+        report["verdict"] = "refused"
+        report["reasons"] = [DISABLED_REASON, *report["reasons"]]
+    return report
+
+
 def render(report: dict) -> str:
     lines = ["HYPERGROK STANDING MANDATE", "READ ONLY · no key access · no writes · no network", "",
              f"verdict   {report['verdict']}{' (in force)' if report['in_force'] else ''}"]
@@ -496,7 +514,7 @@ def main(argv=None) -> int:
             print(f"Standing mandate check unavailable: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(report, indent=2) if args.json else render(report))
-    return 0 if report["verdict"] in ("none", "revoked", "valid") else 1
+    return 0 if report["verdict"] in ("none", "revoked") else 1
 
 
 if __name__ == "__main__":

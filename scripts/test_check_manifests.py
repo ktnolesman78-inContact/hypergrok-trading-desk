@@ -93,8 +93,8 @@ def replace(root, rel, old, new):
 
 def documented_marketplace_typo(root):
     replace(root, "docs/hyperliquid-claude-code.md",
-            "/plugin marketplace add galleonlabs/hypergrok-trading-desk",
-            "/plugin marketplace add galleonlabs/hypergrok")
+            "/plugin marketplace add ktnolesman78-inContact/hypergrok-trading-desk",
+            "/plugin marketplace add ktnolesman78-inContact/hypergrok")
     return "docs/hyperliquid-claude-code.md", "/plugin marketplace add"
 
 
@@ -105,7 +105,7 @@ def documented_install_id_typo(root):
 
 
 def documented_one_step_wrong_marketplace(root):
-    replace(root, "README.md", "/plugin install hypergrok --marketplace galleonlabs/hypergrok-trading-desk",
+    replace(root, "README.md", "/plugin install hypergrok --marketplace ktnolesman78-inContact/hypergrok-trading-desk",
             "/plugin install hypergrok --marketplace other/repo")
     return "README.md", "--marketplace other/repo"
 
@@ -121,8 +121,8 @@ def documented_skills_sh_plugin_slug(root):
     replace(
         root,
         "README.md",
-        "https://www.skills.sh/galleonlabs/hypergrok-trading-desk)",
-        "https://www.skills.sh/galleonlabs/hypergrok-trading-desk/hypergrok)",
+        "https://www.skills.sh/ktnolesman78-inContact/hypergrok-trading-desk)",
+        "https://www.skills.sh/ktnolesman78-inContact/hypergrok-trading-desk/hypergrok)",
     )
     return "README.md", "is not a skill"
 
@@ -131,8 +131,8 @@ def documented_skills_add_typo(root):
     replace(
         root,
         "README.md",
-        "skills add galleonlabs/hypergrok-trading-desk",
-        "skills add galleonlabs/hypergrok",
+        "skills add ktnolesman78-inContact/hypergrok-trading-desk",
+        "skills add ktnolesman78-inContact/hypergrok",
     )
     return "README.md", "'skills add'"
 
@@ -154,7 +154,7 @@ def documented_pin_lags_the_release(root):
     edit(root, "gemini-extension.json", lambda d: d.update(version="9.9.9"))
     for rel in (".grok-plugin/marketplace.json", ".agents/plugins/marketplace.json"):
         edit(root, rel, lambda d: d["plugins"][0]["source"].update(ref="v9.9.9"))
-    return "SETUP.md", "expected v9.9.9"
+    return ".grok-plugin/marketplace.json", "must pin"
 
 
 def current_pin(root):
@@ -163,25 +163,30 @@ def current_pin(root):
         return "v" + json.load(fh)["version"]
 
 
+def _pin(root):
+    with open(os.path.join(root, "config", "install-pin.txt"), encoding="utf-8") as fh:
+        return fh.read().strip()
+
+
 def documented_pin_is_a_moving_branch(root):
-    replace(root, "SETUP.md", f"--branch {current_pin(root)}", "--branch main")
-    return "SETUP.md", "--branch main"
+    replace(root, "SETUP.md", f"git checkout {_pin(root)}", "git checkout main")
+    return "SETUP.md", "git checkout main"
 
 
 def documented_clone_is_unpinned(root):
-    replace(root, "SETUP.md", f"--branch {current_pin(root)} ", "")
+    replace(root, "SETUP.md", _pin(root), "UNPINNED")
     return "SETUP.md", "is not pinned"
 
 
 def stale_tag_in_runbook_prose(root):
     """The pin was bumped; the sentence explaining it still names the old tag."""
-    replace(root, "SETUP.md", "That pin is a release tag", "`v0.9.0` is a release tag")
+    replace(root, "SETUP.md", "verified commit", "verified commit v0.9.0")
     return "SETUP.md", "names release tag v0.9.0"
 
 
 def stale_tag_in_documented_url(root):
     """The manual fallback still links the previous release's instructions."""
-    replace(root, "README.md", f"blob/{current_pin(root)}/SETUP.md", "blob/v0.9.0/SETUP.md")
+    replace(root, "README.md", f"blob/{_pin(root)}/SETUP.md", "blob/v0.9.0/SETUP.md")
     return "README.md", "names release tag v0.9.0"
 
 
@@ -245,7 +250,7 @@ def gemini_context_drops_approval_rule(root):
 
 def gemini_documented_wrong_repository(root):
     replace(root, "docs/hyperliquid-gemini-cli.md",
-            "gemini extensions install https://github.com/galleonlabs/hypergrok-trading-desk",
+            "gemini extensions install https://github.com/ktnolesman78-inContact/hypergrok-trading-desk",
             "gemini extensions install https://github.com/galleonlabs/hypergrok")
     return "docs/hyperliquid-gemini-cli.md", "gemini extensions install"
 
@@ -281,7 +286,7 @@ def codex_marketplace_missing_category(root):
 
 def codex_documented_marketplace_typo(root):
     replace(root, "docs/hyperliquid-codex.md",
-            "codex plugin marketplace add galleonlabs/hypergrok-trading-desk",
+            "codex plugin marketplace add ktnolesman78-inContact/hypergrok-trading-desk",
             "codex plugin marketplace add galleonlabs/hypergrok")
     return "docs/hyperliquid-codex.md", "codex plugin marketplace add"
 

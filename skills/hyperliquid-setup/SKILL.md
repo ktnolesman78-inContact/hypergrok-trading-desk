@@ -3,7 +3,7 @@ name: hyperliquid-setup
 description: Prepare the desk computer to work with Hyperliquid - install the SDKs, pick testnet or mainnet, verify connectivity, and (only when the user asks) provision an API wallet through the secure secret store and verify it is approved. Use during desk setup, when moving between research, testnet and mainnet levels, when a key is rotated, or when any Hyperliquid call fails with an environment problem.
 license: MIT
 metadata:
-  version: "1.0.6"
+  version: "1.0.7"
   author: Galleon Labs
   category: hyperliquid
   network-default: testnet
@@ -34,7 +34,7 @@ Python (used by most snippets on the desk):
 python3 --version                                  # 3.9+ required, 3.11+ preferred
 python3 -m venv ~/.hypergrok/venv
 source ~/.hypergrok/venv/bin/activate
-python3 -m pip install "hyperliquid-python-sdk==0.24.1"
+python3 -m pip install --require-hashes -r requirements/hyperliquid-sdk.txt
 python3 -c "import hyperliquid, eth_account; print('ok', hyperliquid.__name__)"
 ```
 
@@ -87,27 +87,22 @@ Never ask for the seed phrase or the main wallet's key. If the user offers it, d
 
 Grok Bot has a secure secret card for exactly this. Ask the user to add a secret named `HYPERLIQUID_PRIVATE_KEY` with the API wallet's private key. Never ask them to paste it in chat and never write it to a file under `/workspace`.
 
-If the desk's Grok Bot setup exposes secrets to the computer as environment variables, scripts read `HYPERLIQUID_PRIVATE_KEY` from the environment. If it does not, the fallback is a file the **user** creates while in control of the computer:
-
-```bash
-mkdir -p ~/.hyperliquid && chmod 700 ~/.hyperliquid
-# the user pastes the key into this file themselves, then:
-chmod 600 ~/.hyperliquid/api-wallet.key
-```
-
-Every signing snippet on the desk uses the same loader, which reads the environment first, then that file, and never prints the key:
+The key is not read from the process environment and not from `~/.hyperliquid/api-wallet.key`. That fallback is disabled. On the desk machine, root writes `/etc/hypergrok/api-wallet.env`, mode `0640`, group `hypergrok`, and the Execution Trader's process is the only reader. The file holds `HYPERLIQUID_PRIVATE_KEY`, `HYPERLIQUID_ACCOUNT_ADDRESS` and `HYPERLIQUID_NETWORK=testnet`. Never put the file in the repository, never paste the key in chat, and never point `HYPERGROK_ENV_FILE` at `api-wallet.key`.
 
 ```python
 import os
 def load_key():
-    k = os.environ.get("HYPERLIQUID_PRIVATE_KEY")
-    if not k:
-        p = os.path.expanduser("~/.hyperliquid/api-wallet.key")
-        if os.path.exists(p):
-            k = open(p).read().strip()
-    if not k:
-        raise SystemExit("no API wallet key available - see hyperliquid-setup section 4")
-    return k
+    path = os.environ.get("HYPERGROK_ENV_FILE", "")
+    if not path or path.endswith("api-wallet.key"):
+        raise SystemExit("set HYPERGROK_ENV_FILE; the api-wallet.key fallback is disabled")
+    key = ""
+    with open(path) as handle:
+        for line in handle:
+            if line.startswith("HYPERLIQUID_PRIVATE_KEY="):
+                key = line.split("=", 1)[1].strip()
+    if not key:
+        raise SystemExit("HYPERLIQUID_PRIVATE_KEY is missing from the env file")
+    return key
 ```
 
 ### 4.3 Non-secret configuration
@@ -132,14 +127,17 @@ from hyperliquid.info import Info
 from hyperliquid.utils import constants
 
 def load_key():
-    k = os.environ.get("HYPERLIQUID_PRIVATE_KEY")
-    if not k:
-        p = os.path.expanduser("~/.hyperliquid/api-wallet.key")
-        if os.path.exists(p):
-            k = open(p).read().strip()
-    if not k:
-        raise SystemExit("no API wallet key available - see hyperliquid-setup section 4")
-    return k
+    path = os.environ.get("HYPERGROK_ENV_FILE", "")
+    if not path or path.endswith("api-wallet.key"):
+        raise SystemExit("set HYPERGROK_ENV_FILE; the api-wallet.key fallback is disabled")
+    key = ""
+    with open(path) as handle:
+        for line in handle:
+            if line.startswith("HYPERLIQUID_PRIVATE_KEY="):
+                key = line.split("=", 1)[1].strip()
+    if not key:
+        raise SystemExit("HYPERLIQUID_PRIVATE_KEY is missing from the env file")
+    return key
 
 network = os.environ.get("HYPERLIQUID_NETWORK", "testnet")
 base = constants.MAINNET_API_URL if network == "mainnet" else constants.TESTNET_API_URL

@@ -1,0 +1,12 @@
+---
+description: Ask before Hyperliquid exchange writes and deny fund-movement actions
+alwaysApply: true
+---
+
+# Exchange permission rule
+
+Any command that posts to `/exchange`, calls a Hyperliquid SDK write, or reads the API wallet env file must ask a person before it runs. Deny transfers, withdrawals, vault moves, staking, sub-account moves, `agentSendAsset`, `borrowLend`, agent approval and builder actions.
+
+The only send command is `python3 scripts/exchange_send.py`. It allowlists order, cancel, modify and leverage, reads caps from `config/risk-caps.json`, refuses mainnet without an approval record matching Kevin's `APPROVED [strategy] [coin]` line and the ticket id, and refuses every send when `status/KILL` or `/etc/hypergrok/KILL` exists.
+
+Harness copies of this gate live in `.claude/settings.json`, `.grok/settings.json` and `.cursor/hooks.json`. Testnet is the default. Do not install this plugin with `--trust` before the commit in `config/install-pin.txt` has been reviewed.

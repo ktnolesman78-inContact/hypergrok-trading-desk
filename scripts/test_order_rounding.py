@@ -5,8 +5,10 @@ from contextlib import redirect_stdout
 from io import StringIO
 from types import SimpleNamespace
 from decimal import Decimal, ROUND_DOWN, ROUND_UP, ROUND_HALF_UP
+import os
 from pathlib import Path
 import random
+import tempfile
 import re
 import unittest
 
@@ -80,10 +82,13 @@ class OrderRoundingTest(unittest.TestCase):
                     extra_agents=lambda _: agents,
                     user_state=lambda _: {'marginSummary': {'accountValue': '1000'}, 'assetPositions': []},
                 )
+                env_path = os.path.join(tempfile.gettempdir(), 'hypergrok-offline-env')
+                with open(env_path, 'w', encoding='utf-8') as handle:
+                    handle.write('HYPERLIQUID_PRIVATE_KEY=offline-fixture\n')
                 scope = dict(
                     os=SimpleNamespace(environ={'HYPERLIQUID_NETWORK': 'testnet',
                                                 'HYPERLIQUID_ACCOUNT_ADDRESS': 'account',
-                                                'HYPERLIQUID_PRIVATE_KEY': 'offline-fixture'}),
+                                                'HYPERGROK_ENV_FILE': env_path}),
                     time=SimpleNamespace(time=lambda: 1000),
                     eth_account=SimpleNamespace(Account=SimpleNamespace(from_key=lambda _: SimpleNamespace(address='agent'))),
                     Info=lambda *args, **kwargs: info,

@@ -320,9 +320,11 @@ class ReleaseBumpTest(unittest.TestCase):
         self.assertGreaterEqual(sum(map(len, versions.values())), len(MANIFESTS))
         for rel, found in versions.items():
             self.assertLessEqual(set(found), {NEW}, rel)
+        from check_manifests import install_pin
+        pinned = install_pin(root, [])
         for rel in PINNED_SOURCE_MANIFESTS:
             for plugin in load(root, rel)["plugins"]:
-                self.assertEqual(plugin["source"]["ref"], f"v{NEW}", rel)
+                self.assertEqual(plugin["source"]["ref"], pinned, rel)
 
         code, template_out = run([os.path.join(root, "scripts", "check_grok_template.py"), root])
         self.assertEqual(code, 0, template_out)

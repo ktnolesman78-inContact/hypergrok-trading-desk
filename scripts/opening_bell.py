@@ -18,7 +18,7 @@ from decimal import Decimal, DecimalException, InvalidOperation
 from http.client import HTTPException
 
 from cli_contract import (
-    MAINNET,
+    TESTNET,
     ReadOnlyParser,
     add_network_arguments,
     describe,
@@ -28,9 +28,10 @@ from cli_contract import (
     network_label,
     network_settings,
     price,
+    require_origin,
 )
 
-DEFAULT_BASE_URL = MAINNET
+DEFAULT_BASE_URL = TESTNET
 USER_AGENT = "hypergrok-opening-bell/1.0"
 BANDS_BPS = (5, 10, 25)
 # `l2Book` returns at most this many price levels per side, at whatever price
@@ -46,6 +47,7 @@ COARSER_RESOLUTIONS = (4, 3)
 
 
 def post_info(base_url: str, payload: dict, timeout: float = 15.0, user_agent: str = USER_AGENT):
+    base_url, _label = require_origin(base_url)
     body = json.dumps(payload).encode("utf-8")
     request = urllib.request.Request(
         f"{base_url.rstrip('/')}/info",
@@ -368,13 +370,14 @@ def find_markets(query: str, base_url: str, timeout: float, fixture_dir: str | N
 
 
 def fetch_snapshot(coin: str, base_url: str, timeout: float, fixture_dir: str | None = None, dex: str | None = None) -> dict:
+    if not fixture_dir:
+        base_url, network = require_origin(base_url)
     meta, coin = read_market(coin, base_url, timeout, fixture_dir, dex)
     if fixture_dir:
         pages = load_books(fixture_dir, coin)
         network = "fixture"
     else:
         pages = fetch_books(coin, base_url, timeout)
-        network = network_label(base_url)
     snapshot = build_snapshot(meta, pages, coin, network)
     snapshot["source"]["base_url"] = base_url
     return snapshot

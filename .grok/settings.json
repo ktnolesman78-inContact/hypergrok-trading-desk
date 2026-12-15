@@ -1,0 +1,41 @@
+{
+  "permissions": {
+    "ask": [
+      "Bash(python3 scripts/exchange_send.py *)",
+      "Bash(python3 *exchange_send.py*)",
+      "Bash(* /exchange*)",
+      "Bash(*api.hyperliquid.xyz/exchange*)",
+      "Bash(*api.hyperliquid-testnet.xyz/exchange*)",
+      "Bash(*HYPERLIQUID_PRIVATE_KEY*)",
+      "Bash(*api-wallet.env*)",
+      "Bash(*from hyperliquid.exchange import*)"
+    ],
+    "deny": [
+      "Bash(*withdraw*)",
+      "Bash(*usd_transfer*)",
+      "Bash(*usdSend*)",
+      "Bash(*spotSend*)",
+      "Bash(*send_asset*)",
+      "Bash(*sendAsset*)",
+      "Bash(*agentSendAsset*)",
+      "Bash(*vault_usd_transfer*)",
+      "Bash(*vaultTransfer*)",
+      "Bash(*sub_account_transfer*)",
+      "Bash(*subAccountTransfer*)",
+      "Bash(*borrowLend*)",
+      "Bash(*approve_agent*)",
+      "Bash(*approveAgent*)",
+      "Bash(*approve_builder*)",
+      "Bash(*approveBuilder*)",
+      "Bash(*cDeposit*)",
+      "Bash(*cWithdraw*)",
+      "Bash(*token_delegate*)",
+      "Bash(*tokenDelegate*)",
+      "Bash(*create_sub_account*)",
+      "Bash(*createSubAccount*)",
+      "Read(/etc/hypergrok/**)",
+      "Bash(cat /etc/hypergrok/**)",
+      "Bash(cat ~/.hyperliquid/**)"
+    ]
+  }
+}

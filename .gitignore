@@ -10,5 +10,7 @@ __pycache__/
 .env.*
 !.env.example
 trading-desk/
+status/KILL
+approvals/
 *.sqlite
 *.sqlite3
