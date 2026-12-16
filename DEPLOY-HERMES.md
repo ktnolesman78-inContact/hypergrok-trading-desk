@@ -2,7 +2,7 @@
 
 This is the install plan for the Hermes agent harness on an Ubuntu 24.04 VDS. HyperGrok stays read-only research until Kevin says otherwise. Do not install with `--trust`. Do not place a mainnet key on the box during the first two stages.
 
-The verified commit is `5e688fa94a124588337fcd687608c0877c154b38`, also stored in [`config/install-pin.txt`](config/install-pin.txt). A release tag is not a pin. After this fork changes, update that file and the marketplace `source.ref` values together; do not point them at `main`.
+The verified commit is `0bf11ffd25a6b642af34c17f9911a6986f79c391`, also stored in [`config/install-pin.txt`](config/install-pin.txt). A release tag is not a pin. After this fork changes, update that file and the marketplace `source.ref` values together; do not point them at `main`.
 
 ## 1. Dedicated user
 
