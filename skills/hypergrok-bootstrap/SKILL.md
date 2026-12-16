@@ -31,7 +31,7 @@ If `/workspace/hypergrok` is already a Git checkout, preserve it. Do not reset o
 ```bash
 mkdir -p /workspace && cd /workspace
 git clone https://github.com/ktnolesman78-inContact/hypergrok-trading-desk.git hypergrok
-cd /workspace/hypergrok && git checkout 5e688fa94a124588337fcd687608c0877c154b38 && git rev-parse --verify HEAD
+cd /workspace/hypergrok && git checkout 0bf11ffd25a6b642af34c17f9911a6986f79c391 && git rev-parse --verify HEAD
 cd /workspace/hypergrok
 git rev-parse HEAD
 bash scripts/check.sh
@@ -39,7 +39,7 @@ bash scripts/check.sh
 
 Run `bash scripts/check.sh` for an existing verified checkout too. Stop if the structural check fails. Record the printed commit for `desk.md`.
 
-Before using any agent profile or System prompt, run `git diff --exit-code 5e688fa94a124588337fcd687608c0877c154b38 -- agents/` in the checkout. A matching HEAD can still have changed working files. If the command reports differences or fails, name the affected paths, stop dependent setup and preserve the user's files.
+Before using any agent profile or System prompt, run `git diff --exit-code 0bf11ffd25a6b642af34c17f9911a6986f79c391 -- agents/` in the checkout. A matching HEAD can still have changed working files. If the command reports differences or fails, name the affected paths, stop dependent setup and preserve the user's files.
 
 ## 2. Ring the Opening Bell
 
@@ -76,7 +76,7 @@ Select one Bot for each agent file's **Bot profile** and **System prompt**:
 6. Execution Trader
 7. Trade Reviewer
 
-Read back each selected Bot's native Name, Job and Description and compare them exactly with its profile. Verify its standing instructions before reuse or after creation. Supported evidence is either the complete stored System prompt matching this release, or readback of the exact full System prompt delivered as a standing-instructions message, the Bot's acknowledgement that it follows the pinned agent file, and that local file's hash matching the expected bytes from `git show '5e688fa94a124588337fcd687608c0877c154b38:agents/<name>.md'`. Hashing an arbitrary local file is insufficient. Label the latter `delivery-and-pointer`: it proves delivery and the checked target, not byte-identical persistent memory. A matching Description, summary or path alone is insufficient.
+Read back each selected Bot's native Name, Job and Description and compare them exactly with its profile. Verify its standing instructions before reuse or after creation. Supported evidence is either the complete stored System prompt matching this release, or readback of the exact full System prompt delivered as a standing-instructions message, the Bot's acknowledgement that it follows the pinned agent file, and that local file's hash matching the expected bytes from `git show '0bf11ffd25a6b642af34c17f9911a6986f79c391:agents/<name>.md'`. Hashing an arbitrary local file is insufficient. Label the latter `delivery-and-pointer`: it proves delivery and the checked target, not byte-identical persistent memory. A matching Description, summary or path alone is insufficient.
 
 If an existing seat differs, is missing or cannot be verified, create a separate Bot from the reviewed profile and deliver its full System prompt as directed in `SETUP.md` section 4. Preserve existing Bots; reuse does not authorize replacing an unrelated desk's profiles, prompts or memories. If a needed creation step or both supported verification methods are unavailable, return that role's exact manual card and keep its readiness pending. Record the native Bot ID for every verified seat.
 

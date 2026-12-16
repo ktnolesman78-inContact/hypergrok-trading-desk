@@ -7,7 +7,7 @@ HyperGrok turns Grok Build into a Hyperliquid trading desk: seven roles and seve
 Install the reviewed release:
 
 ```bash
-grok plugin install ktnolesman78-inContact/hypergrok-trading-desk@5e688fa94a124588337fcd687608c0877c154b38
+grok plugin install ktnolesman78-inContact/hypergrok-trading-desk@0bf11ffd25a6b642af34c17f9911a6986f79c391
 ```
 
 Or register this repository's Grok marketplace, which pins the same release, and install by name:
@@ -34,7 +34,7 @@ Ask for a market brief, for example "Brief me on ETH". The reads use Hyperliquid
 
 ```bash
 git clone https://github.com/ktnolesman78-inContact/hypergrok-trading-desk.git
-cd hypergrok-trading-desk && git checkout 5e688fa94a124588337fcd687608c0877c154b38 && git rev-parse --verify HEAD
+cd hypergrok-trading-desk && git checkout 0bf11ffd25a6b642af34c17f9911a6986f79c391 && git rev-parse --verify HEAD
 cd hypergrok-trading-desk
 python3 scripts/opening_bell.py --coin ETH
 ```

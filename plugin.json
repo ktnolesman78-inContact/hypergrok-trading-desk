@@ -5,7 +5,7 @@
   "version": "1.12.0",
   "author": {"name": "Andrew Wilkinson", "url": "https://github.com/ADWilkinson"},
   "license": "MIT",
-  "commit": "5e688fa94a124588337fcd687608c0877c154b38",
+  "commit": "0bf11ffd25a6b642af34c17f9911a6986f79c391",
   "repository": "https://github.com/galleonlabs/hypergrok-trading-desk",
   "keywords": ["grok-bot", "hyperliquid", "trading-desk", "agents", "agent-skills"]
 }
