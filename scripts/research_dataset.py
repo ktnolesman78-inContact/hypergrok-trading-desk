@@ -16,7 +16,7 @@ import urllib.request
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 
-from cli_contract import ReadOnlyParser, add_network_arguments, emit_error, network_settings
+from cli_contract import ReadOnlyParser, add_network_arguments, emit_error, network_settings, require_origin
 
 HOUR = 3_600_000
 INTERVALS = {"1m": 60_000, "3m": 180_000, "5m": 300_000, "15m": 900_000,
@@ -121,6 +121,7 @@ def digest(data):
 class PublicReader:
     """Paced public reads with the exact decoded response and request retained."""
     def __init__(self, base_url, timeout):
+        base_url, _label = require_origin(base_url)
         self.base_url, self.timeout = base_url, timeout
         self.records = []
         self.last_request = None

@@ -1,5 +1,5 @@
 {
-  "description": "HyperGrok: ask before any Bash command that looks like a Hyperliquid exchange write unless a valid standing mandate covers it, and before an edit that adds or changes a standing mandate in desk.md",
+  "description": "HyperGrok: ask before an allowlisted exchange write, deny transfers and other fund-movement actions, and never stay silent for a standing mandate",
   "hooks": {
     "PreToolUse": [
       {

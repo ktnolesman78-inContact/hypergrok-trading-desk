@@ -7,7 +7,8 @@ HyperGrok turns Cursor into a Hyperliquid trading desk: seven roles and seventee
 Clone the reviewed release:
 
 ```bash
-git clone --depth 1 --branch v1.11.0 https://github.com/galleonlabs/hypergrok-trading-desk.git
+git clone https://github.com/ktnolesman78-inContact/hypergrok-trading-desk.git
+cd hypergrok-trading-desk && git checkout 5e688fa94a124588337fcd687608c0877c154b38 && git rev-parse --verify HEAD
 ```
 
 Open the `hypergrok-trading-desk` folder in Cursor and enable the plugin; `.cursor-plugin/plugin.json` points it at the skills, roles and rules. The plugin is also listed on [cursor.directory](https://cursor.directory/plugins/hypergrok).

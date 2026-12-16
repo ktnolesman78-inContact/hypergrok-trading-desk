@@ -3,7 +3,7 @@ name: desk-trade-lifecycle
 description: The end-to-end procedure for one trade on the HyperGrok desk - from an idea to a reviewed, journaled result - with the ticket format, who owns each stage, and what "done" looks like. Use whenever the user wants to open, adjust or close a position, or whenever any Bot is about to touch the exchange write path.
 license: MIT
 metadata:
-  version: "1.2.0"
+  version: "1.2.1"
   author: Galleon Labs
   category: desk
 ---
@@ -64,7 +64,7 @@ risk: $51.00 = 0.5% of equity $10,200.00 (clearinghouseState 14:11 UTC), R = 100
 sizing: stressed distance 105.65 USD/ETH (stop 100 + slippage 3.00 + fees 2.65)
 risk sign-off: PASS 14:12 UTC, risk-limits.md v3
 expires: 14:42 UTC
-approve with: "approve HG-20260816-01"
+approve with: "APPROVED worked-example ETH" for ticket HG-20260816-01
 ```
 
 A REJECT names one failed gate and what would have to change. A REJECT ends the lifecycle for that proposal unless the user changes the idea (new evidence, new stop, new size) - then it goes back to stage 1 under the same id with a note.
@@ -77,7 +77,7 @@ The approval must come from the user's own turn in the conversation. No Bot writ
 
 If the ticket expires before approval, it is void; a fresh Risk sign-off is needed because prices and the book have moved.
 
-**Under a standing mandate.** When the user has written a valid [standing mandate](../../docs/STANDING_MANDATE.md) and the runtime supports one (Claude Code only), this stage is the Risk Manager's mandate check instead of the user's phrase: the ticket carries `authority: standing mandate <written> sha <fingerprint>` and a `mandate check:` line covering every field. The Desk Lead records that under `## approval` as `mandate`, not as a user approval, and posts the ticket for the user to read. Anything the check does not cover, or any verdict other than in force, goes back to approval by id. A Bot never writes or edits the mandate block.
+**No standing mandate.** This stage is never replaced by a mandate check ([Standing mandate](../../docs/STANDING_MANDATE.md)). A Bot never writes an `authority:` line or treats `in_force` as approval.
 
 ## 4. Execution
 
@@ -97,7 +97,7 @@ Moving a stop, adding to a position, reducing, closing, changing leverage: each 
 
 Each adjustment receives fresh evidence and a new Risk Manager PASS, the exact suffixed ticket id for user approval, and its own expiry. Earlier approval or Risk PASS does not carry forward. Closing a position at market needs a ticket stating the reduce-only size read live from the account and the slippage bound. Execute once within expiry, then reconcile the adjustment against the exchange record under the parent proposal.
 
-The exceptions are a valid standing mandate, for adjustments inside it, and a pre-authorised protective action the user has written into `desk.md` (for example "the Execution Trader may cancel orphaned stops after a position closes without asking"). Even then, the action is journaled.
+There is no exception for a standing mandate or a pre-authorised protective action. Cancelling an orphaned stop is its own ticket and needs Kevin's APPROVED line. The action is journaled.
 
 ## Paper trading and testnet
 

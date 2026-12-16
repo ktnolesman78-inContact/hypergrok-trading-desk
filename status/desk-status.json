@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "mode": "research",
+  "network": "testnet",
+  "open_positions": [],
+  "pnl": {
+    "daily_usd": null,
+    "unrealized_usd": null
+  },
+  "equity_usd": null,
+  "last_approval": null,
+  "kill_switch": false,
+  "updated_at": null
+}

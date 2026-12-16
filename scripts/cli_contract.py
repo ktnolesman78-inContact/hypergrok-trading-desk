@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+import os
 import re
 import socket
 import urllib.error
@@ -33,36 +34,74 @@ class ReadOnlyParser(argparse.ArgumentParser):
 
 def add_network_arguments(parser):
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--base-url", help="explicit public API origin; custom origins are labelled custom")
-    group.add_argument("--testnet", action="store_true", help="use the Hyperliquid testnet public API")
+    group.add_argument("--base-url", help="official Hyperliquid API origin only: api.hyperliquid.xyz or api.hyperliquid-testnet.xyz")
+    group.add_argument("--testnet", action="store_true", help="use the Hyperliquid testnet public API (also the default)")
+    group.add_argument("--mainnet", action="store_true", help="use the Hyperliquid mainnet public API")
     parser.add_argument("--timeout", type=float, default=15.0, help="finite positive request timeout in seconds")
     parser.add_argument("--schema", action="store_true", help="describe the JSON output and exit without network access")
+
+
+def _origin_parts(base):
+    url = urlsplit((base or "").strip().rstrip("/"))
+    url.port  # Reject a port that is not an integer.
+    return url
+
+
+def _loopback_origin(url):
+    """Test journeys may use http://127.0.0.1:<port> only when they opt in."""
+    if os.environ.get("HYPERGROK_TEST_LOOPBACK") != "1":
+        return None
+    if (url.scheme == "http" and url.hostname == "127.0.0.1" and url.port
+            and url.username is None and url.password is None
+            and not url.path and not url.query and not url.fragment):
+        return f"http://127.0.0.1:{url.port}", "loopback"
+    return None
+
+
+def require_origin(base):
+    """Return (canonical URL, label) for an official host, or a journey loopback.
+
+    Every other origin, including plain http to an official host and any custom
+    host, is refused. The send wrapper does not call this for writes; it uses
+    the two HTTPS constants only.
+    """
+    try:
+        url = _origin_parts(base)
+    except ValueError as exc:
+        raise ValueError("base-url must be an official Hyperliquid API origin") from exc
+    loopback = _loopback_origin(url)
+    if loopback:
+        return loopback
+    official = (
+        url.scheme == "https" and url.port in (None, 443) and bool(url.hostname)
+        and url.username is None and url.password is None
+        and not url.path and not url.query and not url.fragment
+    )
+    if official:
+        for canonical, label in ((MAINNET, "mainnet"), (TESTNET, "testnet")):
+            if url.hostname == urlsplit(canonical).hostname:
+                return canonical, label
+    raise ValueError("base-url must be https://api.hyperliquid.xyz or https://api.hyperliquid-testnet.xyz")
 
 
 def network_settings(args, parser):
     if not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error("timeout must be finite and positive")
-    base = (args.base_url or (TESTNET if args.testnet else MAINNET)).rstrip("/")
-    try:
-        url = urlsplit(base)
-        valid = (url.scheme in ("https", "http") and bool(url.hostname)
-                 and url.username is None and url.password is None
-                 and not url.path and not url.query and not url.fragment)
-        url.port  # Validate an explicitly supplied port.
-    except ValueError:
-        valid = False
-    if not valid:
-        parser.error("base-url must be an HTTP(S) origin without credentials, path, query or fragment")
-    # Host and scheme are case-insensitive; the default HTTPS port is implicit.
-    if url.scheme == "https" and url.port in (None, 443):
-        for official in (MAINNET, TESTNET):
-            if url.hostname == urlsplit(official).hostname:
-                return official, network_label(official)
-    return base, network_label(base)
+    if getattr(args, "base_url", None):
+        try:
+            return require_origin(args.base_url)
+        except ValueError as exc:
+            parser.error(str(exc))
+    if getattr(args, "mainnet", False):
+        return MAINNET, "mainnet"
+    return TESTNET, "testnet"
 
 
 def network_label(base_url):
-    return "mainnet" if base_url == MAINNET else "testnet" if base_url == TESTNET else "custom"
+    try:
+        return require_origin(base_url)[1]
+    except ValueError:
+        return "refused"
 
 
 def failure_text(exc):

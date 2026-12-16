@@ -97,8 +97,9 @@ class Fixture(BaseHTTPRequestHandler):
 
 
 def command(name, *args, expected=0, env=None):
+    base_env = {"PATH": os.environ.get("PATH", ""), "PYTHONUTF8": "1", "HYPERGROK_TEST_LOOPBACK": "1"}
     result = subprocess.run([sys.executable, str(ROOT / "scripts" / f"{name}.py"), *args],
-                            cwd=ROOT, env={"PATH": os.environ.get("PATH", ""), "PYTHONUTF8": "1", **(env or {})},
+                            cwd=ROOT, env={**base_env, **(env or {})},
                             capture_output=True, text=True, timeout=20)
     assert result.returncode == expected, f"{name}: exit {result.returncode}; {result.stderr}; {result.stdout}"
     return json.loads(result.stdout)
@@ -106,7 +107,7 @@ def command(name, *args, expected=0, env=None):
 
 def text(name, *args):
     result = subprocess.run([sys.executable, str(ROOT / "scripts" / f"{name}.py"), *args],
-                            cwd=ROOT, env={"PATH": os.environ.get("PATH", ""), "PYTHONUTF8": "1"},
+                            cwd=ROOT, env={"PATH": os.environ.get("PATH", ""), "PYTHONUTF8": "1", "HYPERGROK_TEST_LOOPBACK": "1"},
                             capture_output=True, text=True, timeout=20)
     assert result.returncode == 0, f"{name}: exit {result.returncode}; {result.stderr}; {result.stdout}"
     assert "\u2014" not in result.stdout, f"{name}: em dash in printed copy"
@@ -138,11 +139,13 @@ def main():
         for origin, expected_network in (
             ("HTTPS://API.HYPERLIQUID.XYZ:443/", "mainnet"),
             ("https://API.HYPERLIQUID-TESTNET.XYZ:443", "testnet"),
-            ("https://api.hyperliquid.xyz:444", "custom"),
-            ("http://api.hyperliquid.xyz", "custom"),
         ):
             report = command("desk_doctor", "--offline", "--json", "--base-url", origin)
             assert report["network"] == expected_network
+            checked += 1
+        for origin in ("https://api.hyperliquid.xyz:444", "http://api.hyperliquid.xyz", "https://example.com"):
+            refused = command("desk_doctor", "--offline", "--json", "--base-url", origin, expected=2)
+            assert refused["error"]["code"] == "invalid_arguments"
             checked += 1
         mandate_schema = command("standing_mandate", "--schema")
         assert mandate_schema["mode"] == "read-only" and mandate_schema["network_access"] == "none"
@@ -158,12 +161,12 @@ def main():
             assert not requests, "The mandate validator must not access any API"
             checked += 1
         bell = command("opening_bell", "--coin", "ETH", "--json", "--base-url", base)
-        assert bell["mode"] == "read-only" and bell["coin"] == "ETH" and bell["network"] == "custom"
+        assert bell["mode"] == "read-only" and bell["coin"] == "ETH" and bell["network"] == "loopback"
         assert bell["prices"]["mark"] == "3001"
         checked += 1
         before = len(requests)
         found = command("opening_bell", "--find", "tsla", "--json", "--base-url", base)
-        assert found["markets"] == ["flx:TSLA", "xyz:TSLA"] and found["network"] == "custom"
+        assert found["markets"] == ["flx:TSLA", "xyz:TSLA"] and found["network"] == "loopback"
         assert requests[before:] == [("/info", {"type": "allPerpMetas"})]
         assert command("opening_bell", "--find", "xyz:tsla", "--json", "--base-url", base)["markets"] == ["xyz:TSLA"]
         assert command("opening_bell", "--find", "missing", "--json", "--base-url", base)["markets"] == []

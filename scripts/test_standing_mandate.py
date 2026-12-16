@@ -65,7 +65,13 @@ class MandateTest(unittest.TestCase):
 
     def evaluate(self, text, **kwargs):
         self.write(text)
-        return mandate.evaluate(self.root, today=kwargs.pop("today", TODAY), **kwargs)
+        report = mandate.evaluate(self.root, today=kwargs.pop("today", TODAY), **kwargs)
+        self.assertFalse(report["in_force"])
+        view = dict(report)
+        view["verdict"] = report["parser_verdict"]
+        view["in_force"] = report["parser_in_force"]
+        view["reasons"] = [reason for reason in report["reasons"] if "disabled on this fork" not in reason]
+        return view
 
     def status(self, report, name):
         return next(entry for entry in report["fields"] if entry["field"] == name)
@@ -196,14 +202,18 @@ class MandateTest(unittest.TestCase):
             handle.write("14:05 UTC  mandate suspended  mandate 2026-11-16  reason daily-loss-stop  day pnl -2.1%\n")
         report = mandate.evaluate(self.root, today=TODAY)
         self.assertEqual((report["verdict"], report["in_force"]), ("suspended", False))
-        self.assertTrue(mandate.evaluate(self.root, today=TODAY + dt.timedelta(days=1))["in_force"])
+        later = mandate.evaluate(self.root, today=TODAY + dt.timedelta(days=1))
+        self.assertFalse(later["in_force"])
+        self.assertTrue(later["parser_in_force"])
 
     def test_other_journal_events_do_not_suspend(self):
         self.write(record(fields()))
         with open(os.path.join(self.root, "journal", "2026-11-16.md"), "w", encoding="utf-8") as handle:
             handle.write("09:00 UTC  HG-20261116-02 rejected  minTradeNtlRejected; ticket void\n"
                          "09:05 UTC  alert  ETH position found without a resting stop; protection ticket opened\n")
-        self.assertTrue(mandate.evaluate(self.root, today=TODAY)["in_force"])
+        live = mandate.evaluate(self.root, today=TODAY)
+        self.assertFalse(live["in_force"])
+        self.assertTrue(live["parser_in_force"])
 
     def test_editing_the_block_applies_new_values_and_changes_the_fingerprint(self):
         first = self.evaluate(record(fields()))
@@ -249,14 +259,12 @@ class MandateTest(unittest.TestCase):
         self.assertEqual(before["desk.md"], os.path.getmtime(os.path.join(self.root, "desk.md")))
 
 
-    def test_documented_template_parses_once_filled_in(self):
-        import re
+    def test_documented_page_does_not_offer_a_mandate_template(self):
         with open(os.path.join(ROOT, "docs", "STANDING_MANDATE.md"), encoding="utf-8") as handle:
-            block = re.search(r"```markdown\n(## Standing mandate.*?)```", handle.read(), re.S).group(1)
-        self.assertEqual(self.evaluate("# Desk record\n\n" + block)["verdict"], "invalid", "the placeholder account must not validate")
-        filled = block.replace("0xYOUR_ACCOUNT_ADDRESS", ACCOUNT)
-        report = self.evaluate("# Desk record\n\n" + filled, today=dt.date(2026, 11, 20))
-        self.assertTrue(report["in_force"], report["reasons"])
+            text = handle.read()
+        self.assertIn("does not honour a standing mandate", text)
+        self.assertNotIn("```markdown", text)
+        self.assertNotIn("0xYOUR_ACCOUNT_ADDRESS", text)
 
 
     def test_revoke_in_any_markdown_form_wins(self):
@@ -381,7 +389,9 @@ class MandateTest(unittest.TestCase):
                 self.assertEqual(mandate.evaluate(self.root, today=TODAY)["verdict"], "suspended")
         with open(journal, "w", encoding="utf-8") as handle:
             handle.write("14:05 UTC  mandate suspended  reason incident INC-20261116-01\n")
-        self.assertTrue(mandate.evaluate(self.root, today=TODAY)["in_force"], "only the daily loss stop suspends")
+        live = mandate.evaluate(self.root, today=TODAY)
+        self.assertFalse(live["in_force"])
+        self.assertTrue(live["parser_in_force"], "only the daily loss stop suspends")
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ HyperGrok gives Codex a Hyperliquid trading desk: seventeen agent skills for res
 ## Install
 
 ```bash
-codex plugin marketplace add galleonlabs/hypergrok-trading-desk
+codex plugin marketplace add ktnolesman78-inContact/hypergrok-trading-desk@5e688fa94a124588337fcd687608c0877c154b38
 codex plugin add hypergrok@hypergrok
 ```
 
@@ -25,7 +25,8 @@ The Claude Code exchange-write hook does not load in Codex. The desk's approval 
 Ask for a market brief, for example "Brief me on ETH". The reads use Hyperliquid's public `/info` endpoint, with no wallet or account. The same read works from a terminal:
 
 ```bash
-git clone --depth 1 --branch v1.11.0 https://github.com/galleonlabs/hypergrok-trading-desk.git
+git clone https://github.com/ktnolesman78-inContact/hypergrok-trading-desk.git
+cd hypergrok-trading-desk && git checkout 5e688fa94a124588337fcd687608c0877c154b38 && git rev-parse --verify HEAD
 cd hypergrok-trading-desk
 python3 scripts/opening_bell.py --coin ETH
 ```

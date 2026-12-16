@@ -16,6 +16,16 @@ import sys
 
 CANONICAL_NAME = "hypergrok"
 REPOSITORY = "https://github.com/galleonlabs/hypergrok-trading-desk"
+FORK_REPOSITORY = "https://github.com/ktnolesman78-inContact/hypergrok-trading-desk"
+INSTALL_SLUG = "ktnolesman78-inContact/hypergrok-trading-desk"
+PIN_FILE = "config/install-pin.txt"
+COMMIT_MANIFESTS = (
+    "plugin.json",
+    ".claude-plugin/plugin.json",
+    ".cursor-plugin/plugin.json",
+    ".grok-plugin/plugin.json",
+    "gemini-extension.json",
+)
 
 PRODUCT_HOMEPAGE = "https://andrewwilkinson.io/tools/hypergrok/"
 
@@ -142,8 +152,23 @@ def check_path(root, rel, prefix, key, value, errors):
         errors.append(f"{rel}: {prefix}{key} '{value}' does not exist")
 
 
-def check_pinned_source(rel, prefix, entry, version, errors):
-    """Install this repository at its release tag, not a moving marketplace root.
+def install_pin(root, errors):
+    """The full commit this fork's install manifests must name. A tag is not a pin."""
+    path = os.path.join(root, PIN_FILE)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            pin = handle.read().strip()
+    except OSError as exc:
+        errors.append(f"{PIN_FILE}: cannot read the install pin: {exc}")
+        return None
+    if not re.fullmatch(r"[0-9a-f]{40}", pin):
+        errors.append(f"{PIN_FILE}: install pin must be a 40-character commit SHA")
+        return None
+    return pin
+
+
+def check_pinned_source(rel, prefix, entry, pin, errors):
+    """Install this fork at a commit SHA, not a moving tag or branch.
 
     Grok rejects a marketplace-root path. Codex would accept one, but it would
     then install whatever ref the marketplace was added at, usually `main`.
@@ -152,10 +177,10 @@ def check_pinned_source(rel, prefix, entry, version, errors):
     if not isinstance(source, dict) or source.get("source") != "url":
         errors.append(f"{rel}: {prefix}source must use the pinned remote URL form")
         return
-    if source.get("url") != REPOSITORY + ".git":
-        errors.append(f"{rel}: {prefix}source.url must be '{REPOSITORY}.git'")
-    if version is not None and source.get("ref") != f"v{version}":
-        errors.append(f"{rel}: {prefix}source.ref must pin v{version}")
+    if source.get("url") != FORK_REPOSITORY + ".git":
+        errors.append(f"{rel}: {prefix}source.url must be '{FORK_REPOSITORY}.git'")
+    if pin is not None and source.get("ref") != pin:
+        errors.append(f"{rel}: {prefix}source.ref must pin {pin}")
 
 
 def check_codex_entry(rel, prefix, entry, errors):
@@ -251,7 +276,7 @@ def check_skills_pack_target(rel, kind, target, shorthand, skill_names, errors):
         )
 
 
-def check_documented_pin(root, version, errors):
+def check_documented_pin(root, version, pin, errors):
     """An instruction file may only name the release it ships in.
 
     `CONTRIBUTING.md`: the tag must contain a `SETUP.md` that pins to that same
@@ -286,25 +311,26 @@ def check_documented_pin(root, version, errors):
         for target in GROK_INSTALL_RE.findall(text):
             if target == CANONICAL_NAME:
                 continue  # marketplace install uses the validated index ref
-            expected_target = REPOSITORY.removeprefix("https://github.com/") + "@" + expected
+            expected_target = f"{INSTALL_SLUG}@{pin}" if pin else INSTALL_SLUG
             if target != expected_target:
                 errors.append(
                     f"{rel}: 'grok plugin install {target}' must use '{expected_target}'"
                 )
         for command in CLONE_RE.findall(text):
-            if REPOSITORY not in command:
-                continue  # cloning something else, or prose about `git clone`
-            found = CLONE_BRANCH_RE.search(command)
-            if not found:
-                errors.append(
-                    f"{rel}: 'git clone' of this repository is not pinned; "
-                    f"it needs --branch {expected}"
-                )
-            elif found.group(1) != expected:
-                errors.append(
-                    f"{rel}: 'git clone --branch {found.group(1)}' does not pin "
-                    f"the version the manifests declare (expected {expected})"
-                )
+            if "galleonlabs/hypergrok-trading-desk" in command:
+                errors.append(f"{rel}: clone the fork at the pinned SHA, not the upstream tag")
+        clones_fork = any(
+            "git clone" in command and (FORK_REPOSITORY in command or INSTALL_SLUG in command)
+            for command in CLONE_RE.findall(text)
+        )
+        if clones_fork and pin and pin not in text:
+            errors.append(
+                f"{rel}: 'git clone' of this fork is not pinned; it needs git checkout {pin}"
+            )
+        if clones_fork and re.search(r"--branch(?:=|\s+)(main|master|v\d)", text):
+            errors.append(f"{rel}: a clone --branch of this fork is a moving ref; git checkout the pinned SHA")
+        if clones_fork and re.search(r"git checkout\s+(main|master)\b", text):
+            errors.append(f"{rel}: git checkout main is not the pinned SHA")
 
 
 def check_documented_install(root, marketplace, skill_names, errors):
@@ -316,7 +342,7 @@ def check_documented_install(root, marketplace, skill_names, errors):
     """
     if not isinstance(marketplace, dict):
         return
-    shorthand = REPOSITORY.removeprefix("https://github.com/")
+    shorthand = INSTALL_SLUG
     market_name = marketplace.get("name")
     install_ids = {
         f"{p.get('name')}@{market_name}"
@@ -324,6 +350,8 @@ def check_documented_install(root, marketplace, skill_names, errors):
         if isinstance(p, dict)
     }
     for rel in markdown_files(root):
+        if rel in RELEASE_HISTORY_DOCS:
+            continue
         with open(os.path.join(root, rel), encoding="utf-8") as fh:
             text = fh.read()
         for arg in MARKETPLACE_ADD_RE.findall(text):
@@ -358,15 +386,15 @@ def check_documented_ref(rel, command, options, expected, errors):
         )
 
 
-def check_documented_cli_installs(root, codex_marketplace, version, errors):
+def check_documented_cli_installs(root, codex_marketplace, version, pin, errors):
     """Gemini CLI and Codex install commands must name this repository and its ids.
 
     Gemini CLI installs the latest GitHub release when no ref is given, and the
     Codex marketplace index pins the release itself, so neither command needs a
     ref. A ref that is given must be the release the manifests declare.
     """
-    shorthand = REPOSITORY.removeprefix("https://github.com/")
-    expected = f"v{version}" if version is not None else None
+    shorthand = INSTALL_SLUG
+    expected = pin
     market = codex_marketplace if isinstance(codex_marketplace, dict) else {}
     install_ids = {
         f"{p.get('name')}@{market.get('name')}"
@@ -374,13 +402,19 @@ def check_documented_cli_installs(root, codex_marketplace, version, errors):
         if isinstance(p, dict)
     }
     for rel in markdown_files(root):
+        if rel in RELEASE_HISTORY_DOCS:
+            continue
         with open(os.path.join(root, rel), encoding="utf-8") as fh:
             text = fh.read()
-        pin_checked = expected is not None and rel not in RELEASE_HISTORY_DOCS
+        pin_checked = expected is not None
         for source, options in GEMINI_INSTALL_RE.findall(text):
-            if source not in (REPOSITORY, REPOSITORY + ".git"):
+            if source not in (FORK_REPOSITORY, FORK_REPOSITORY + ".git"):
                 errors.append(
-                    f"{rel}: 'gemini extensions install {source}' should install '{REPOSITORY}'"
+                    f"{rel}: 'gemini extensions install {source}' should install '{FORK_REPOSITORY}'"
+                )
+            if pin_checked and not REF_OPTION_RE.search(options):
+                errors.append(
+                    f"{rel}: 'gemini extensions install {source}' must pin {pin}"
                 )
             if pin_checked:
                 check_documented_ref(
@@ -421,6 +455,7 @@ def main(root):
         errors.append("agents/: no agent files")
 
     root_manifest = load(root, MANIFESTS[0], errors)
+    pin = install_pin(root, errors)
     version = (root_manifest or {}).get("version")
     if not isinstance(version, str) or not re.fullmatch(r"\d+\.\d+\.\d+", version):
         errors.append(f"{MANIFESTS[0]}: version '{version}' is not a semantic version")
@@ -452,7 +487,9 @@ def main(root):
                     errors.append(f"{rel}: {prefix}{key} '{entry[key]}' should be '{expected_url}'")
             check_paths(root, rel, prefix, entry, errors)
             if rel in PINNED_SOURCE_MANIFESTS and prefix:
-                check_pinned_source(rel, prefix, entry, version, errors)
+                check_pinned_source(rel, prefix, entry, pin, errors)
+            if rel in COMMIT_MANIFESTS and prefix == "" and pin is not None and entry.get("commit") != pin:
+                errors.append(f"{rel}: commit must pin {pin}")
             if rel == CODEX_MARKETPLACE_MANIFEST and prefix:
                 check_codex_entry(rel, prefix, entry, errors)
 
@@ -465,8 +502,8 @@ def main(root):
                 )
 
     check_documented_install(root, marketplace, set(skills), errors)
-    check_documented_cli_installs(root, codex_marketplace, version, errors)
-    check_documented_pin(root, version, errors)
+    check_documented_cli_installs(root, codex_marketplace, version, pin, errors)
+    check_documented_pin(root, version, pin, errors)
     check_gemini_context(root, gemini, errors)
 
     if errors:

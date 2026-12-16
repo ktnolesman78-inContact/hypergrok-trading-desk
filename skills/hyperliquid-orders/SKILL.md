@@ -3,7 +3,7 @@ name: hyperliquid-orders
 description: Place, cancel and modify Hyperliquid orders correctly from the desk computer - limit and IOC (market-style) orders, take-profit and stop-loss trigger orders with grouping, client order ids, reduce-only, batch actions, price and size rounding, and how to read every response status; trailing stops, TWAP, scale, outcome, priority-fee and builder orders are in hyperliquid-advanced. Write path - Execution Trader only, on an approved ticket. Use for any order action and for reconciling by cloid.
 license: MIT
 metadata:
-  version: "1.2.2"
+  version: "1.2.3"
   author: Galleon Labs
   category: hyperliquid
   network-default: testnet
@@ -11,7 +11,7 @@ metadata:
 
 # Hyperliquid orders
 
-Everything here ends in a signed request to `/exchange`. On this desk only the Execution Trader runs it, only on a ticket with a Risk PASS and the user's approval by id, or a passing check against a valid [standing mandate](../../docs/STANDING_MANDATE.md) where the runtime honours one, and only once per approval or check (`desk-execution-protocol`). Reads used for reconciliation are in `hyperliquid-account`.
+Everything here ends in a signed request to `/exchange`. On this desk only the Execution Trader runs it, only through `scripts/exchange_send.py`, only on a ticket with a Risk PASS and Kevin's `APPROVED [strategy] [coin]` line plus the ticket id, and only once (`desk-execution-protocol`). There is no standing mandate. Reads used for reconciliation are in `hyperliquid-account`.
 
 ## Concepts you must get right
 
@@ -42,14 +42,17 @@ from hyperliquid.utils import constants
 from hyperliquid.utils.types import Cloid
 
 def load_key():
-    k = os.environ.get("HYPERLIQUID_PRIVATE_KEY")
-    if not k:
-        p = os.path.expanduser("~/.hyperliquid/api-wallet.key")
-        if os.path.exists(p):
-            k = open(p).read().strip()
-    if not k:
-        raise SystemExit("no API wallet key available - see hyperliquid-setup section 4")
-    return k
+    path = os.environ.get("HYPERGROK_ENV_FILE", "")
+    if not path or path.endswith("api-wallet.key"):
+        raise SystemExit("set HYPERGROK_ENV_FILE; the api-wallet.key fallback is disabled")
+    key = ""
+    with open(path) as handle:
+        for line in handle:
+            if line.startswith("HYPERLIQUID_PRIVATE_KEY="):
+                key = line.split("=", 1)[1].strip()
+    if not key:
+        raise SystemExit("HYPERLIQUID_PRIVATE_KEY is missing from the env file")
+    return key
 
 NETWORK = os.environ.get("HYPERLIQUID_NETWORK", "testnet")
 BASE = constants.MAINNET_API_URL if NETWORK == "mainnet" else constants.TESTNET_API_URL

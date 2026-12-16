@@ -3,7 +3,7 @@ name: desk-strategy-lab
 description: How the Strategist works with the user to turn their own trading idea into explicit rules, backtest it honestly on Hyperliquid candle and funding history, and paper-trade it on testnet through the desk lifecycle. Method only - the desk ships no strategies and makes no return claims. Use when the user wants to design, test, compare or paper-trade an idea.
 license: MIT
 metadata:
-  version: "1.3.0"
+  version: "1.3.1"
   author: Galleon Labs
   category: desk
 ---
@@ -122,4 +122,4 @@ If it does not hold up: `POSTMORTEM.md` with the data, the runs, and one paragra
 - Never quote a backtest return without trade count, drawdown, costs, the out-of-sample split and the trial count.
 - Never carry an imported claim's published results into this desk as evidence. The desk's evidence is what the desk ran.
 - Never send an order, on any network.
-- Never let a live signal loop send. Signals become proposals; outside a valid standing mandate the user approves each one, and under one the desk's lifecycle still runs every stage. A mandate is the user's to write, never the Strategist's to draft for them as a way to "let it run".
+- Never let a live signal loop send. Signals become proposals. Kevin approves each one with `APPROVED [strategy] [coin]` plus the ticket id. Do not draft a standing mandate as a way to let it run.

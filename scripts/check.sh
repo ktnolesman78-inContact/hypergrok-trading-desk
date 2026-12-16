@@ -130,6 +130,7 @@ python3 scripts/test_opening_bell.py
 python3 scripts/test_stop_cost.py
 python3 scripts/test_account_read.py
 python3 scripts/test_exchange_write_gate.py
+python3 scripts/test_exchange_send.py
 python3 scripts/test_standing_mandate.py
 
 # Verify the published arithmetic without loading a wallet or SDK.

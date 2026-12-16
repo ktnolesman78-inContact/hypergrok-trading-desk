@@ -3,7 +3,7 @@ name: desk-incident-response
 description: What the desk does when something goes wrong on Hyperliquid - unknown send results, unexpected fills or positions, unprotected positions, stuck or orphaned orders, API outages, rate limiting, and suspected API wallet compromise. Contain first, reconcile from the exchange record, act only through approved tickets, then review. Use the moment anything does not match the ticket.
 license: MIT
 metadata:
-  version: "1.2.2"
+  version: "1.2.3"
   author: Galleon Labs
   category: desk
 ---
@@ -50,7 +50,7 @@ The Desk Lead confirms an owner (usually the Execution Trader for order/position
 
 1. Risk Manager flags it; the Desk Lead treats it as priority.
 2. Protective stop ticket (trigger, reduce-only, correct side, sized to the position read live) through Risk PASS and user approval. This is also the path after any partial fill of an entry that carried `normalTpsl` children.
-3. If the user has pre-authorised protective stops in `desk.md`, or a valid standing mandate covers this account and network, the Execution Trader places it under that authority and journals it. Under a mandate this is an alert to the user, not a suspension of the mandate. This is the one standing approval the desk actively recommends the user grant at setup, on every network, because it can only ever reduce risk.
+3. A protective stop is still a ticket. It needs a Risk PASS and Kevin's `APPROVED [strategy] [coin]` line. There is no pre-authorised stop and no standing mandate. Until that line is typed, the alert carries the exposure and the distance to liquidation.
 4. Without that pre-authorisation the desk cannot act, and an unprotected position does not become safe while it waits. State the exposure and the distance to liquidation in the first alert, escalate on the deadline the user set in `desk.md` (15 minutes by default), and when it passes tell the user plainly that the fastest fix is theirs: close or protect the position in the Hyperliquid app. Do not keep pinging a channel nobody is reading.
 
 ### E. Orphaned or stuck orders
@@ -88,7 +88,7 @@ A rejected order, stale or unreadable data, or a position without a resting stop
 ## Containment rules
 
 - Contain with the smallest reversible action. Reduce, don't flip. Cancel one, not all, unless the user has asked for a dead-man's switch and its condition has occurred.
-- Every containment action is still a ticket with approval by id (or a pre-written standing approval in `desk.md`, or a valid standing mandate when the action is inside it).
+- Every containment action is still a ticket with Kevin's APPROVED line and the ticket id. A standing approval does not cover it.
 - Never withdraw, transfer or bridge as an incident response.
 - Never resend to "make sure".
 

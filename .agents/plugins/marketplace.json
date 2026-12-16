@@ -8,8 +8,8 @@
       "name": "hypergrok",
       "source": {
         "source": "url",
-        "url": "https://github.com/galleonlabs/hypergrok-trading-desk.git",
-        "ref": "v1.11.0"
+        "url": "https://github.com/ktnolesman78-inContact/hypergrok-trading-desk.git",
+        "ref": "5e688fa94a124588337fcd687608c0877c154b38"
       },
       "policy": {
         "installation": "AVAILABLE",

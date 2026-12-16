@@ -3,7 +3,7 @@ name: desk-risk-limits
 description: How the Risk Manager writes the desk's risk limits with the user, sizes every proposed trade from live account state and Hyperliquid's real constraints, checks the book, and issues a PASS or REJECT with exact ticket fields. Use for setting up or changing limits, sizing any trade, and answering "how's the book".
 license: MIT
 metadata:
-  version: "1.2.1"
+  version: "1.2.2"
   author: Galleon Labs
   category: desk
 ---
@@ -14,7 +14,7 @@ The user sets the desk's limits, in writing, once; the Risk Manager enforces the
 
 ## 0. Desk ceilings
 
-These are the maximum settings a limits file may hold, not recommended risk levels; the user chooses stricter limits in section 1. Without a standing mandate they cap every limits file and every ticket.
+These are the maximum settings a limits file may hold, not recommended risk levels; the user chooses stricter limits in section 1. They cap every limits file and every ticket. `config/risk-caps.json` is the hard cap the send wrapper enforces.
 
 | Ceiling | Value |
 | --- | --- |
@@ -23,9 +23,9 @@ These are the maximum settings a limits file may hold, not recommended risk leve
 | max leverage on any market | 20x, and never above the exchange or tier max |
 | daily loss stop | -10% of start-of-day equity |
 | exchange-resting stop on every entry | mandatory |
-| standing approval for a mainnet send that can open or increase exposure | never; only a valid standing mandate (section 5) replaces approval by id |
+| standing approval, including a protective stop | none; every send needs Kevin's APPROVED line and the ticket id |
 
-The one send a standing approval may cover on any network is **reduce-only protection**: placing or resizing a stop for a position that has none. It can only ever reduce exposure, and the alternative is an unprotected position waiting on a human. Without a valid standing mandate, entries, adds, leverage increases and anything that can open or grow a position need approval by id, on every network.
+No send is exempt. A reduce-only protective stop needs Kevin's `APPROVED [strategy] [coin]` line and the ticket id, the same as an entry. Entries, adds, leverage changes, cancels and closes do too.
 
 The user's limits file may only be **stricter** than these. A file that sets a value looser than a ceiling is not applied: the Risk Manager REJECTs with `gate failed: limits file exceeds desk ceiling <name>`, keeps enforcing the ceiling, and asks the user for a value inside it. The Risk Manager never picks that value for them, and no Bot may raise a ceiling.
 
@@ -98,7 +98,7 @@ check             positions_after <= max_positions ; cluster count within cluste
 check             market in allowed list ; stop present ; daily loss stop not hit
 ```
 
-For a ticket under a standing mandate, the mandate's per-trade risk, total open risk, leverage, daily loss stop and markets replace the matching limits-file values and the two desk-ceiling lines above (section 5).
+No mandate replaces the limits file. Section 0 and `config/risk-caps.json` still cap every ticket.
 
 `R` for the ticket is `stop_distance` in USD per unit, and targets are quoted in R by the user, never invented by the desk. Size, though, comes from `stressed_distance`, so the ticket carries both and says which did what.
 
@@ -143,20 +143,13 @@ Timestamp everything. Save a copy under `/workspace/trading-desk/briefs/YYYY-MM-
 ## 4. When the desk hits a limit
 
 - Daily loss stop hit: post it once on the floor, set `status: no-new-risk` in `desk.md`, and REJECT new proposals with that gate until the user resets in writing. Exits and protection are still allowed.
-- Unprotected position discovered: alert the Desk Lead and Execution Trader immediately; a protective stop ticket goes through the lifecycle at priority. If the user pre-authorised protective stops, it goes straight out under that standing approval. If not, the alert carries the exposure and the distance to liquidation, and once the deadline in `desk.md` passes the desk tells the user to close or protect the position in the Hyperliquid app themselves (`desk-incident-response` playbook D).
+- Unprotected position discovered: alert the Desk Lead and Execution Trader immediately. A protective stop ticket goes through the lifecycle at priority and still needs Kevin's APPROVED line. The alert carries the exposure and the distance to liquidation. Once the deadline in `desk.md` passes, the desk tells Kevin to close or protect the position in the Hyperliquid app (`desk-incident-response` playbook D).
 - Limits file missing or unversioned: the desk is a research desk until it exists.
-- Mandate daily loss stop hit: suspend the mandate for the rest of the UTC day (section 5) and alert the user. New sends need approval by id until 00:00 UTC.
+- Daily loss at the cap in `config/risk-caps.json`: the send wrapper refuses new sends. Alert Kevin. Do not look for a mandate suspension.
 
-## 5. Standing mandate tickets
+## 5. Standing mandates are disabled
 
-A standing mandate is an optional block the user writes in `desk.md` ([Standing mandate](../../docs/STANDING_MANDATE.md)). Without a valid one, every rule above applies unchanged. The desk may show the template; it never writes, widens, extends or renews a mandate, and never suggests loosening one, least of all after a loss.
-
-- Before every mandate ticket, run `python3 scripts/standing_mandate.py --desk-root /workspace/trading-desk --network <network> --account <account> --json` and use only a `valid` verdict with `in_force: true`. Any other verdict means per-ticket approval for this ticket. Re-reading each time is how an edited block takes effect.
-- Size with the arithmetic in section 2, with the mandate's limits in place of the limits-file per-trade risk, total open risk, leverage, daily loss stop and markets. The mandate may set values above the section 0 defaults; that is the user's decision, recorded in their block. The exchange's tier maximum, minimum order value, size decimals, the mandatory exchange-resting stop and the limits file's other settings still apply.
-- Count today's mandate entries from the journal when `max new entries per day` is set, and read day PnL against start-of-day equity for the mandate's `daily loss stop`.
-- Add two lines to the PASS and ticket: `authority: standing mandate <written> sha <fingerprint>`, and `mandate check:` with each field, its value for this ticket and `ok`, as shown in the doc. A field that fails is a REJECT naming it.
-- When the day's loss reaches the mandate's stop, REJECT every new mandate ticket from that moment, alert the user and have the Trade Reviewer journal `mandate suspended  mandate <written>  reason daily-loss-stop` at once. That line suspends the mandate until 00:00 UTC whatever the block says.
-- Stale or unreadable account or market data is a REJECT for `missing input` on that ticket. A position found without a resting stop gets a protective stop at priority. Both are alerts, not suspensions.
+This fork does not size or pass a ticket against a standing mandate ([Standing mandate](../../docs/STANDING_MANDATE.md)). `scripts/standing_mandate.py` reports `in_force: false`. Do not add `authority:` or `mandate check:` lines. Do not show a template. A block in `desk.md` is a doctor failure until it is removed. Stale or unreadable account or market data is a REJECT for `missing input`.
 
 ## Pitfalls
 

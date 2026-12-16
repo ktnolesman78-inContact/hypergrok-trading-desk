@@ -2,7 +2,7 @@
 
 Use GitHub's **Report a vulnerability** flow to open a private security advisory. Do not put keys, signatures, wallet exports, account payloads or exploitable details in a public issue.
 
-What "vulnerability" means for a repository of instructions: any prose or snippet that could lead a Bot to send an order without the user's approval by ticket id, to handle a main-wallet key or seed phrase, to move funds, to resend an unknown-result order, or to print a secret. Those are bugs; report them.
+What "vulnerability" means for a repository of instructions: any prose or snippet that could lead a Bot to send an order without Kevin's typed `APPROVED [strategy] [coin]` line and the ticket id, to handle a main-wallet key or seed phrase, to move funds, to resend an unknown-result order, or to print a secret. Those are bugs; report them.
 
 Operating reminders that live in the skills:
 

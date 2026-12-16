@@ -3,7 +3,7 @@ name: hyperliquid-advanced
 description: Every Hyperliquid action beyond plain orders and how the desk supports it - dead-man's switch, TWAP, trailing stops, scale orders, HIP-4 outcome trading with split, merge and negate, order priority fees, builder codes, spot orders, expiresAfter and nonces, raw L1 actions the SDKs lack, sub-account and vault addressing, HIP-3 dexs, rate-limit purchases, and the guided procedures the user performs with the main wallet (withdrawals, transfers, sends, vault and staking moves, agent and builder approvals). Writes are Execution Trader only, on an approved ticket. Use when a ticket asks for one of these or when a user asks whether the desk can.
 license: MIT
 metadata:
-  version: "1.2.0"
+  version: "1.2.1"
   author: Galleon Labs
   category: hyperliquid
   network-default: testnet
@@ -13,7 +13,7 @@ metadata:
 
 Uses the header from `hyperliquid-orders` (`info`, `exchange`, `ACCOUNT`, `round_px`, `round_sz`, `bounded_px`, `new_cloid`). The desk supports every official action in one of two ways:
 
-- **Ticket action.** Anything the API wallet signs that trades or manages a position: Risk PASS, approval by ticket id, one bounded send by the Execution Trader, reconciliation (`desk-execution-protocol`). A standing mandate covers none of the actions on this page unless [the mandate rules](../../docs/STANDING_MANDATE.md) name it.
+- **Ticket action.** Anything the API wallet signs that trades or manages a position: Risk PASS, Kevin's `APPROVED [strategy] [coin]` line plus the ticket id, one send through `scripts/exchange_send.py`, reconciliation (`desk-execution-protocol`). A standing mandate covers nothing on this page ([Standing mandate](../../docs/STANDING_MANDATE.md)).
 - **Guided procedure.** Anything that moves funds out of the trading balances or needs the main wallet. The desk prepares the exact action and the user performs it (last section). This holds even where the API wallet could technically sign it.
 
 ## Raw L1 actions from Python

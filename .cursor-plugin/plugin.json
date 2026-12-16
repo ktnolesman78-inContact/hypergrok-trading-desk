@@ -1,13 +1,14 @@
 {
   "name": "hypergrok",
   "description": "Hyperliquid trading desk roles and skills.",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "author": {
     "name": "Andrew Wilkinson"
   },
   "homepage": "https://andrewwilkinson.io/tools/hypergrok/",
   "repository": "https://github.com/galleonlabs/hypergrok-trading-desk",
   "license": "MIT",
+  "commit": "5e688fa94a124588337fcd687608c0877c154b38",
   "logo": "assets/mascot-320.jpg",
   "keywords": ["grok-bot", "hyperliquid", "trading-desk", "agents"],
   "skills": "./skills/",

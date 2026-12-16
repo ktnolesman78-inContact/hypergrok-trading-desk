@@ -22,7 +22,8 @@ HyperGrok turns your AI agents into a Hyperliquid trading desk. Seven roles take
 ## Try it now, no keys
 
 ```bash
-git clone --depth 1 --branch v1.11.0 https://github.com/galleonlabs/hypergrok-trading-desk.git
+git clone https://github.com/ktnolesman78-inContact/hypergrok-trading-desk.git
+cd hypergrok-trading-desk && git checkout 5e688fa94a124588337fcd687608c0877c154b38 && git rev-parse --verify HEAD
 cd hypergrok-trading-desk
 python3 scripts/opening_bell.py --coin ETH
 ```
@@ -43,7 +44,7 @@ Recorded on 13 December 2026 at 17:59 UTC. Run it yourself for current figures.
 
 **Grok Bot.** Paste this into your Bot to start from the reviewed release:
 
-> Set up the HyperGrok trading desk from https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.11.0/skills/hypergrok-bootstrap/SKILL.md. Follow the bootstrap skill, use https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.11.0/SETUP.md for the complete runbook, and finish with its evidence receipt.
+> Set up the HyperGrok trading desk from https://github.com/ktnolesman78-inContact/hypergrok-trading-desk/blob/5e688fa94a124588337fcd687608c0877c154b38/skills/hypergrok-bootstrap/SKILL.md. Follow the bootstrap skill, use https://github.com/ktnolesman78-inContact/hypergrok-trading-desk/blob/5e688fa94a124588337fcd687608c0877c154b38/SETUP.md for the complete runbook, and finish with its evidence receipt.
 
 The Desk Lead rings the Opening Bell, installs the skills, builds the team and returns a receipt of what it verified. Setup is read-only. The desk starts in research mode; add a testnet API wallet to practise with play money, and a mainnet one when you decide to trade. [Setup runbook](SETUP.md) · [template verification](docs/GROK_BOT_TEMPLATE.md)
 
@@ -57,7 +58,7 @@ The Desk Lead rings the Opening Bell, installs the skills, builds the team and r
 | Gemini CLI | [Extension](docs/hyperliquid-gemini-cli.md) | Skills and `GEMINI.md`, with roles run as labelled passes |
 | Grok Build | [Pinned release](docs/hyperliquid-grok-build.md) | Skills and agent directories; rule loading is unverified |
 
-In Claude Code 2.1.275 or later, install directly with `/plugin install hypergrok --marketplace galleonlabs/hypergrok-trading-desk`.
+In Claude Code 2.1.275 or later, install directly with `/plugin install hypergrok --marketplace ktnolesman78-inContact/hypergrok-trading-desk`.
 
 After installing, load `desk-operating-model` first. Skills alone do not enforce exchange permissions: verify your runtime's own approval control covers exchange writes before you provision a key.
 
@@ -69,7 +70,7 @@ To inspect the seventeen portable skills before choosing any, append `--list` to
 As portable skills:
 
 ```
-npm exec --package=skills@1.10.1 -- skills add galleonlabs/hypergrok-trading-desk
+npm exec --package=skills@1.10.1 -- skills add ktnolesman78-inContact/hypergrok-trading-desk
 ```
 
 As an npm resource package:
@@ -118,13 +119,13 @@ market ETH-PERP  side buy  size 0.4827 ETH (~$1,448)
 entry limit 3,000 Gtc     stop sell 0.4827 @ 2,900 market (sent with the entry)
 risk $51.00 = 0.5% of equity $10,200 (clearinghouseState 14:11 UTC)  R = 100
 sized on a stressed stop: 100 + 3.00 slippage + 2.65 fees = 105.65 per ETH
-approve with: "approve HG-20260816-01"
+approve with: "APPROVED worked-example ETH" for ticket HG-20260816-01
 ```
 
-You type `approve HG-20260816-01`. Once the pre-send checks and your runtime's approval gate pass, the Execution Trader sends entry and stop as one grouped order, reconciles the exchange response and reports the order ids. The Trade Reviewer records costs, process and outcome.
+Kevin types `APPROVED worked-example ETH` for ticket `HG-20260816-01`. Once the pre-send checks and the send wrapper pass, the Execution Trader sends entry and stop as one grouped order through `scripts/exchange_send.py`, reconciles the exchange response and reports the order ids. The Trade Reviewer records costs, process and outcome.
 
 <p align="center">
-  <img src="assets/ticket-hg-20260816-01.png" width="760" alt="Worked example: the Risk Manager posts ticket HG-20260816-01 for 0.4827 ETH, sized on a stressed stop of 105.65 per ETH; the user replies approve HG-20260816-01; the Execution Trader sends entry and stop once as one grouped order and confirms it on the book.">
+  <img src="assets/ticket-hg-20260816-01.png" width="760" alt="Worked example: the Risk Manager posts ticket HG-20260816-01 for 0.4827 ETH, sized on a stressed stop of 105.65 per ETH; Kevin replies APPROVED worked-example ETH for ticket HG-20260816-01; the Execution Trader sends entry and stop once as one grouped order and confirms it on the book.">
 </p>
 
 **"Can we test whether funding extremes mean-revert?"** The Strategist writes the rules with you, collects and verifies the history, then reports costs, funding assumptions, holdout results and the trade distribution. Missing history stays visible.
@@ -146,13 +147,13 @@ Three details behind the panel:
 - **The API wallet can trade but cannot withdraw** or send funds to another wallet. It can still sign some moves inside your own account (between balances, sub-accounts, vaults and staking) and spend HYPE or USDC on fees; the desk leaves those to you.
 - **A stressed stop is an assumption, not a cap.** Actual losses can exceed it. [What a stop costs](docs/STOP_COST.md)
 
-**Opt-in automation.** In Claude Code only, you can write a [standing mandate](docs/STANDING_MANDATE.md): your own markets, limits and daily loss stop. Orders inside it go out without asking. Its limits are yours and may exceed the default ceilings, and testnet rehearsal becomes your call. Each order still needs a Risk PASS, a resting stop and a journal entry. The desk never writes or widens a mandate, and one line revokes it.
+**No standing mandate.** This fork does not send without Kevin's `APPROVED [strategy] [coin]` line. Protective stops are included. See [Standing mandate](docs/STANDING_MANDATE.md).
 
 Perpetual futures can liquidate an account. HyperGrok is documentation and instructions, not financial advice.
 
 ## Tools
 
-Six read-only Python tools ship with the desk. Each uses only the standard library, needs no key, signs nothing, and offers `--schema` and `--json` for scripts. Network reads go to Hyperliquid's public `/info` endpoint.
+Six read-only Python tools ship with the desk, and `exchange_send.py` is the only write. The read-only tools use the standard library, need no key, sign nothing, and offer `--schema` and `--json`. Network reads go only to Hyperliquid's official public `/info` hosts, and testnet is the default.
 
 | Tool | What it answers |
 | --- | --- |
@@ -161,7 +162,8 @@ Six read-only Python tools ship with the desk. Each uses only the standard libra
 | [`account_read.py`](docs/ACCOUNT_READ.md) | What does this account hold? Positions and equity across the main DEX, every HIP-3 DEX and spot. |
 | [`research_dataset.py`](docs/RESEARCH_DATASETS.md) | Is my backtest history complete? Collects candles and funding into a hashed bundle and replays it offline. |
 | [`desk_doctor.py`](scripts/desk_doctor.py) | Is my install intact? Checks the release, roles, skill hashes, desk folders and public connectivity. |
-| [`standing_mandate.py`](docs/STANDING_MANDATE.md) | Is the mandate I wrote valid? An offline check of every field. |
+| [`standing_mandate.py`](docs/STANDING_MANDATE.md) | Does this fork honour a standing mandate? It does not. The check reports `in_force: false`. |
+| [`exchange_send.py`](scripts/exchange_send.py) | The only exchange write. Allowlists order, cancel, modify and leverage, applies `config/risk-caps.json`, and refuses a send without Kevin's approval record or while the kill switch exists. |
 
 ## Docs
 
@@ -175,7 +177,7 @@ Six read-only Python tools ship with the desk. Each uses only the standard libra
 | [Provenance](docs/PROVENANCE.md) | Sources, SDK versions and licences |
 | [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) | |
 
-Listed on the [HypurrCollective ecosystem map](https://www.hypurr.co/ecosystem-projects/hypergrok), [skills.sh](https://www.skills.sh/galleonlabs/hypergrok-trading-desk), [cursor.directory](https://cursor.directory/plugins/hypergrok) and [botdirectory.ai](https://botdirectory.ai/bots/hypergrok-trading-desk).
+Listed on the [HypurrCollective ecosystem map](https://www.hypurr.co/ecosystem-projects/hypergrok), [skills.sh](https://www.skills.sh/ktnolesman78-inContact/hypergrok-trading-desk), [cursor.directory](https://cursor.directory/plugins/hypergrok) and [botdirectory.ai](https://botdirectory.ai/bots/hypergrok-trading-desk).
 
 ## Star history
 

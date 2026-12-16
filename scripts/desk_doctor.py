@@ -180,7 +180,14 @@ def check_repository(root: str) -> list[Check]:
             checks.append(Check("FAIL", "setup pin", "no manifest version to check the pin against"))
         else:
             pinned = f"--branch {expected_tag}" in setup
-            checks.append(result(pinned, "setup pin", expected_tag, f"SETUP.md does not pin {expected_tag}; this checkout is a half-updated release"))
+            pin_path = os.path.join(root, "config", "install-pin.txt")
+            if os.path.isfile(pin_path):
+                with open(pin_path, encoding="utf-8") as pin_file:
+                    pin = pin_file.read().strip()
+                if re.fullmatch(r"[0-9a-f]{40}", pin) and f"git checkout {pin}" in setup:
+                    pinned = True
+            detail = expected_tag if pinned and f"--branch {expected_tag}" in setup else "the commit in config/install-pin.txt"
+            checks.append(result(pinned, "setup pin", detail, f"SETUP.md does not pin {expected_tag} or the install SHA; this checkout is a half-updated release"))
     except OSError as exc:
         checks.append(Check("FAIL", "setup pin", f"cannot read SETUP.md: {exc}"))
 
@@ -218,7 +225,9 @@ def check_mandate(root: str) -> Check:
     report = standing_mandate.evaluate(root)
     verdict, reasons = report["verdict"], "; ".join(report["reasons"])
     if verdict in ("none", "revoked"):
-        return Check("PASS", "standing mandate", f"{verdict}; every send needs approval by ticket id")
+        return Check("PASS", "standing mandate", f"{verdict}; every send needs Kevin's APPROVED line and the ticket id")
+    if verdict == "refused":
+        return Check("FAIL", "standing mandate", "standing mandates are disabled; remove the block. Every send needs Kevin's APPROVED line and the ticket id")
     if verdict == "valid":
         mandate = report["mandate"]
         above = [entry["field"] for entry in report["fields"] if entry.get("above_default")]

@@ -118,11 +118,10 @@ class OpeningBellTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "delisted"):
             opening_bell.resolve_coin(meta, "kPEPE")  # the exact spelling selects one market
 
-    def test_custom_origin_is_not_labelled_mainnet_or_testnet(self):
-        with patch.object(opening_bell, "post_info", return_value=META), patch.object(opening_bell, "fetch_books", return_value=[(None, BOOK)]):
-            snapshot = opening_bell.fetch_snapshot("ETH", "https://testnet.example.com", 15)
-        self.assertEqual(snapshot["network"], "custom")
-        self.assertEqual(snapshot["source"]["base_url"], "https://testnet.example.com")
+    def test_custom_origin_is_rejected(self):
+        with patch.object(opening_bell, "post_info", side_effect=AssertionError("unexpected read")):
+            with self.assertRaisesRegex(ValueError, "api.hyperliquid"):
+                opening_bell.fetch_snapshot("ETH", "https://testnet.example.com", 15)
 
     def test_malformed_source_contexts_return_structured_json(self):
         cases = []

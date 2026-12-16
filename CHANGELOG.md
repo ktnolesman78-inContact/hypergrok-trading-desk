@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.12.0 - 2026-12-15
+
++ Fork hardening for Kevin Thomas's desk. Install pins are the commit SHA in `config/install-pin.txt`, not a moving tag. Exchange writes go through `scripts/exchange_send.py`, which allowlists order, cancel, modify and leverage, applies `config/risk-caps.json`, requires an approval record matching `APPROVED [strategy] [coin]` plus the ticket id, and stops when a kill-switch file exists.
++ Standing mandates and standing approvals are disabled, protective stops included. The exchange-write hook asks on allowlisted writes and denies transfers, withdrawals, vault, staking, sub-account, `agentSendAsset`, `borrowLend`, agent approval and builder actions.
++ The API wallet key is read only from the desk env file. `~/.hyperliquid/api-wallet.key` is refused. Read tools accept only the official Hyperliquid API hosts and default to testnet. The Python SDK installs from `requirements/hyperliquid-sdk.txt` with hashes.
++ `DEPLOY-HERMES.md` is the Ubuntu 24.04 install plan. `status/desk-status.json` is the dashboard status file.
+
 ## 1.11.0 - 2026-12-13
 
 + Cover every documented Hyperliquid action, info request and WebSocket subscription. Trailing stops, TWAPs, scale orders, HIP-4 outcome trading (orders plus split, merge and negate), priority-fee orders, builder-fee orders and rate-limit purchases for the desk's own account are ticket actions with Risk PASS, approval by id, one send and reconciliation. Withdrawals, sends, transfers between balances, sub-accounts, vaults, staking, lending, HIP-3 backstops, account modes, key and builder approvals, referral and profile changes are guided procedures: the desk prepares and explains them, and you perform them in the app or with your own main wallet. A standing mandate covers none of the new ticket actions.
