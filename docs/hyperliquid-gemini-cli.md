@@ -5,7 +5,7 @@ HyperGrok is a Gemini CLI extension for Hyperliquid: seventeen agent skills for 
 ## Install
 
 ```bash
-gemini extensions install https://github.com/ktnolesman78-inContact/hypergrok-trading-desk --ref 0bf11ffd25a6b642af34c17f9911a6986f79c391
+gemini extensions install https://github.com/ktnolesman78-inContact/hypergrok-trading-desk --ref 97a2948beac6d2c567bc410e34fac6fe86593f1c
 ```
 
 Gemini CLI installs the latest GitHub release. The extension manifest is `gemini-extension.json`. Manifest validation is covered by the repository checks; a native installation of the current release has not been verified.
@@ -26,7 +26,7 @@ Ask for a market brief, for example "Brief me on ETH". The reads use Hyperliquid
 
 ```bash
 git clone https://github.com/ktnolesman78-inContact/hypergrok-trading-desk.git
-cd hypergrok-trading-desk && git checkout 0bf11ffd25a6b642af34c17f9911a6986f79c391 && git rev-parse --verify HEAD
+cd hypergrok-trading-desk && git checkout 97a2948beac6d2c567bc410e34fac6fe86593f1c && git rev-parse --verify HEAD
 cd hypergrok-trading-desk
 python3 scripts/opening_bell.py --coin ETH
 ```
