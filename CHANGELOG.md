@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
++ `scripts/desk_doctor.py` compares `git rev-parse HEAD` with an operator pin (`--pin-file`, `HYPERGROK_INSTALL_PIN`, or `/etc/hypergrok/install-pin.txt`). The in-tree `config/install-pin.txt` still names the reviewed install commit; it cannot store the hash of the commit that updates it. A matching operator pin passes, a mismatch fails, and an unconfigured pin warns when HEAD is ahead of the in-tree pin rather than passing without a comparison.
++ `config/risk-caps.json` is tightened for small-account incubation: $20 notional, 3x leverage, $20 daily loss, 1% risk per trade and 3% total open risk. The send wrapper loads every field and refuses a ticket over those caps.
++ Risk-adding orders need `stop_px` and a recorded `equity_usd`. Cancels, leverage changes and reduce-only closes skip the equity and open-risk gates so an over-cap desk can still de-risk. The doctor accepts a 40- or 64-character commit id, and its release test accepts SKIP when git cannot name HEAD.
+
 ## 1.12.0 - 2026-12-15
 
 + Fork hardening for Kevin Thomas's desk. Install pins are the commit SHA in `config/install-pin.txt`, not a moving tag. Exchange writes go through `scripts/exchange_send.py`, which allowlists order, cancel, modify and leverage, applies `config/risk-caps.json`, requires an approval record matching `APPROVED [strategy] [coin]` plus the ticket id, and stops when a kill-switch file exists.

@@ -178,7 +178,9 @@ def main():
         printed = text("opening_bell", "--coin", "ETH", "--base-url", base)
         assert "HYPERGROK OPENING BELL · ETH-PERP" in printed and "mid 3,000.50 · mark 3,001.00" in printed
         printed = text("desk_doctor", "--offline", "--base-url", base)
-        assert " failed, 1 skipped." in printed, "An offline skip is not a pass"
+        # Offline public API is always skipped. A tree without git also skips install HEAD.
+        assert "0 failed, 1 skipped." in printed or "0 failed, 2 skipped." in printed, printed
+        assert "skipped" in printed, "An offline skip is not a pass"
         checked += 3
         stop = command("stop_cost", "--coin", "ETH", "--entry", "3000", "--stop", "2900", "--equity", "10000", "--risk-pct", "0.5", "--json", "--base-url", base)
         assert stop["mode"] == "read-only" and stop["side"] == "long"
