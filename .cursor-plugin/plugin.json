@@ -8,7 +8,7 @@
   "homepage": "https://andrewwilkinson.io/tools/hypergrok/",
   "repository": "https://github.com/galleonlabs/hypergrok-trading-desk",
   "license": "MIT",
-  "commit": "0bf11ffd25a6b642af34c17f9911a6986f79c391",
+  "commit": "97a2948beac6d2c567bc410e34fac6fe86593f1c",
   "logo": "assets/mascot-320.jpg",
   "keywords": ["grok-bot", "hyperliquid", "trading-desk", "agents"],
   "skills": "./skills/",
