@@ -33,6 +33,13 @@ sudo -u hypergrok -H bash -lc '
 '
 ```
 
+After checkout, record the commit this machine is running. The in-tree pin names the reviewed install commit and cannot store a later commit's own hash.
+
+```bash
+sudo install -o root -g hypergrok -m 640 /dev/null /etc/hypergrok/install-pin.txt
+# root then writes the checked-out SHA into that file, one line, no other text.
+```
+
 If `git rev-parse HEAD` is not that SHA, stop. Review `hooks/`, the manifests and `skills/hyperliquid-setup/SKILL.md` before enabling anything. The pin file records the commit to install. Checking it out is what makes `HEAD` equal that SHA.
 
 ## 3. Research only
@@ -43,7 +50,7 @@ No key. Public data only. Testnet is the default for the read tools.
 sudo -u hypergrok -H bash -lc '
   cd "$HOME/hypergrok-trading-desk"
   python3 scripts/opening_bell.py --coin ETH
-  python3 scripts/desk_doctor.py --offline
+  python3 scripts/desk_doctor.py --offline --pin-file /etc/hypergrok/install-pin.txt
   python3 scripts/desk_status.py --desk-root /var/lib/hypergrok --mode research --network testnet --show
 '
 ```

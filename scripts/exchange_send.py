@@ -85,11 +85,23 @@ def load_caps(path):
     notional = _decimal(data.get("max_notional_usd"), "max_notional_usd")
     leverage = _decimal(data.get("max_leverage"), "max_leverage")
     daily = _decimal(data.get("max_daily_loss_usd"), "max_daily_loss_usd")
-    if notional <= 0 or leverage <= 0 or daily <= 0:
+    per_trade = _decimal(data.get("max_risk_per_trade_pct"), "max_risk_per_trade_pct")
+    open_risk = _decimal(data.get("max_total_open_risk_pct"), "max_total_open_risk_pct")
+    if notional <= 0 or leverage <= 0 or daily <= 0 or per_trade <= 0 or open_risk <= 0:
         raise PolicyError("invalid_arguments", "risk caps must be positive")
     if leverage != leverage.to_integral_value():
         raise PolicyError("invalid_arguments", "max_leverage must be a whole number")
-    return {"max_notional_usd": notional, "max_leverage": int(leverage), "max_daily_loss_usd": daily}
+    if per_trade > 100 or open_risk > 100:
+        raise PolicyError("invalid_arguments", "risk percent caps must be at most 100")
+    if per_trade > open_risk:
+        raise PolicyError("invalid_arguments", "max_risk_per_trade_pct cannot exceed max_total_open_risk_pct")
+    return {
+        "max_notional_usd": notional,
+        "max_leverage": int(leverage),
+        "max_daily_loss_usd": daily,
+        "max_risk_per_trade_pct": per_trade,
+        "max_total_open_risk_pct": open_risk,
+    }
 
 
 def _inside(path, root):
@@ -210,6 +222,51 @@ def check_payload(action, payload, coin, leverage):
     return None
 
 
+def _position_risk_usd(position):
+    if not isinstance(position, dict):
+        raise PolicyError("open_risk", "each open position must be a JSON object")
+    if position.get("risk_usd") is not None:
+        risk = _decimal(position.get("risk_usd"), "open position risk_usd")
+        if risk < 0:
+            raise PolicyError("open_risk", "open position risk_usd must not be negative")
+        return risk
+    size = position.get("sz", position.get("size"))
+    entry = position.get("entry_px", position.get("entry"))
+    stop = position.get("stop_px", position.get("stop"))
+    if size is None or entry is None or stop is None:
+        raise PolicyError("open_risk", "open positions need risk_usd or size, entry and stop so open risk can be checked")
+    size_n = _decimal(size, "open position size")
+    entry_n = _decimal(entry, "open position entry")
+    stop_n = _decimal(stop, "open position stop")
+    if size_n <= 0 or entry_n <= 0 or stop_n <= 0:
+        raise PolicyError("open_risk", "open position size, entry and stop must be positive")
+    return abs(size_n * (entry_n - stop_n))
+
+
+def check_pct_risk(action, payload, status, caps):
+    """Refuse a send whose stop risk exceeds the percent caps when equity is known."""
+    equity_raw = status.get("equity_usd")
+    if equity_raw is None:
+        raise PolicyError("risk", "desk status has no equity_usd; record it before a send")
+    equity = _decimal(equity_raw, "equity_usd")
+    if equity <= 0:
+        raise PolicyError("risk", "equity_usd must be positive before a send")
+    open_risk = Decimal("0")
+    for position in status.get("open_positions") or []:
+        open_risk += _position_risk_usd(position)
+    trade_risk = Decimal("0")
+    if action in ("order", "modify"):
+        stop = payload.get("stop_px", payload.get("stop"))
+        if stop is not None:
+            price = payload.get("limit_px", payload.get("mark_px"))
+            size = _decimal(payload.get("sz"), "sz")
+            trade_risk = abs(size * (_decimal(price, "price") - _decimal(stop, "stop")))
+    if trade_risk > equity * caps["max_risk_per_trade_pct"] / Decimal("100"):
+        raise PolicyError("risk", "this ticket exceeds the per-trade risk cap")
+    if open_risk + trade_risk > equity * caps["max_total_open_risk_pct"] / Decimal("100"):
+        raise PolicyError("open_risk", "open risk plus this ticket exceeds the total open risk cap")
+
+
 def check_daily_loss(desk_root, cap):
     try:
         status = desk_status.read_status(desk_root)
@@ -247,6 +304,7 @@ def authorize(args, payload):
     if notion > caps["max_notional_usd"]:
         raise PolicyError("notional", f"notional {notion} exceeds the cap of {caps['max_notional_usd']}")
     status = check_daily_loss(args.desk_root, caps["max_daily_loss_usd"])
+    check_pct_risk(args.action, payload, status, caps)
     env_path = args.env_file or os.environ.get("HYPERGROK_ENV_FILE") or DEFAULT_ENV_FILE
     # Ambient secrets are ignored. A shared process environment must not supply the key.
     for name in SECRET_ENV_NAMES:

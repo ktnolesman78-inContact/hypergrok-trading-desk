@@ -4,10 +4,11 @@ import io
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout, redirect_stderr
+from contextlib import contextmanager, redirect_stdout, redirect_stderr
 from unittest.mock import patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -96,11 +97,43 @@ class DeskDoctorTest(unittest.TestCase):
     def named(self, checks, name):
         return next(check for check in checks if check.name == name)
 
+    def git(self, root, *args):
+        subprocess.check_call(
+            ["git", "-C", root, "-c", "user.email=test@example.com", "-c", "user.name=Test", *args],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
+    def commit_fixture(self, root, pin=None):
+        self.make_repo(root)
+        os.makedirs(os.path.join(root, "config"), exist_ok=True)
+        self.git(root, "init")
+        self.git(root, "add", ".")
+        self.git(root, "commit", "-m", "fixture")
+        head = subprocess.check_output(["git", "-C", root, "rev-parse", "HEAD"], text=True).strip()
+        with open(os.path.join(root, "config", "install-pin.txt"), "w", encoding="utf-8") as handle:
+            handle.write((pin or head) + "\n")
+        if pin is None:
+            with open(os.path.join(root, "SETUP.md"), "a", encoding="utf-8") as handle:
+                handle.write(f"git checkout {head}\n")
+        return head
+
+    @contextmanager
+    def isolated_doctor(self):
+        missing = os.path.join(tempfile.gettempdir(), "hypergrok-no-operator-pin")
+        with patch.dict(os.environ), patch.object(desk_doctor, "DEFAULT_OPERATOR_PIN_FILE", missing):
+            os.environ.pop(desk_doctor.OPERATOR_PIN_ENV, None)
+            yield
+
     def test_repository_fixture_passes(self):
         with tempfile.TemporaryDirectory() as root:
             self.make_repo(root)
-            checks = desk_doctor.check_repository(root)
-            self.assertTrue(all(check.status == "PASS" for check in checks), checks)
+            with self.isolated_doctor():
+                checks = desk_doctor.check_repository(root)
+            failed = [check for check in checks if check.status == "FAIL"]
+            self.assertEqual(failed, [], checks)
+            self.assertEqual(self.named(checks, "setup pin").status, "PASS")
+            self.assertEqual(self.named(checks, "install HEAD").status, "SKIP")
 
     def test_this_release_passes_its_own_doctor(self):
         """The doctor must pass the release it ships in.
@@ -109,9 +142,80 @@ class DeskDoctorTest(unittest.TestCase):
         bumped the manifests left every correctly installed desk being told
         `expected 1.3.0, found 1.4.0`. Checking the real tree here means that
         can only ever fail in CI, never in a user's first five minutes.
+        HEAD may warn when it is ahead of the in-tree pin: that file cannot
+        store this commit's own hash.
         """
-        checks = desk_doctor.check_repository(ROOT)
-        self.assertEqual([check for check in checks if check.status != "PASS"], [])
+        with self.isolated_doctor():
+            checks = desk_doctor.check_repository(ROOT)
+        self.assertEqual([check for check in checks if check.status == "FAIL"], [])
+        self.assertEqual(self.named(checks, "setup pin").status, "PASS")
+        self.assertIn(self.named(checks, "install HEAD").status, ("PASS", "WARN"))
+        self.assertIn("HEAD", self.named(checks, "install HEAD").detail)
+
+    def test_install_head_matches_the_in_tree_pin(self):
+        with tempfile.TemporaryDirectory() as root:
+            head = self.commit_fixture(root)
+            with self.isolated_doctor():
+                check = desk_doctor.check_install_head(root)
+            self.assertEqual(check.status, "PASS", check)
+            self.assertIn(head, check.detail)
+
+    def test_install_head_warns_when_head_is_ahead_of_the_in_tree_pin(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.commit_fixture(root, pin="0" * 40)
+            with self.isolated_doctor():
+                check = desk_doctor.check_install_head(root)
+            self.assertEqual(check.status, "WARN", check)
+            self.assertIn("does not match in-tree pin", check.detail)
+
+    def test_operator_pin_file_match_and_mismatch(self):
+        with tempfile.TemporaryDirectory() as root:
+            head = self.commit_fixture(root, pin="0" * 40)
+            pin_path = os.path.join(root, "operator-pin.txt")
+            with open(pin_path, "w", encoding="utf-8") as handle:
+                handle.write(head + "\n")
+            matched = desk_doctor.check_install_head(root, pin_file=pin_path)
+            self.assertEqual(matched.status, "PASS", matched)
+            with open(pin_path, "w", encoding="utf-8") as handle:
+                handle.write("1" * 40 + "\n")
+            mismatched = desk_doctor.check_install_head(root, pin_file=pin_path)
+            self.assertEqual(mismatched.status, "FAIL", mismatched)
+            self.assertIn("does not match operator pin", mismatched.detail)
+
+    def test_missing_operator_pin_file_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.commit_fixture(root)
+            missing = os.path.join(root, "absent-pin.txt")
+            check = desk_doctor.check_install_head(root, pin_file=missing)
+            self.assertEqual(check.status, "FAIL", check)
+
+    def test_operator_pin_env_match_mismatch_and_unconfigured(self):
+        with tempfile.TemporaryDirectory() as root:
+            head = self.commit_fixture(root, pin="0" * 40)
+            missing = os.path.join(root, "no-default-pin")
+            with patch.object(desk_doctor, "DEFAULT_OPERATOR_PIN_FILE", missing):
+                with patch.dict(os.environ, {desk_doctor.OPERATOR_PIN_ENV: head}, clear=False):
+                    matched = desk_doctor.check_install_head(root)
+                self.assertEqual(matched.status, "PASS", matched)
+                with patch.dict(os.environ, {desk_doctor.OPERATOR_PIN_ENV: "2" * 40}, clear=False):
+                    mismatched = desk_doctor.check_install_head(root)
+                self.assertEqual(mismatched.status, "FAIL", mismatched)
+                env = {key: value for key, value in os.environ.items() if key != desk_doctor.OPERATOR_PIN_ENV}
+                with patch.dict(os.environ, env, clear=True):
+                    unconfigured = desk_doctor.check_install_head(root)
+                self.assertEqual(unconfigured.status, "WARN", unconfigured)
+
+    def test_malformed_in_tree_pin_fails_rather_than_passing(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.make_repo(root)
+            os.makedirs(os.path.join(root, "config"))
+            with open(os.path.join(root, "config", "install-pin.txt"), "w", encoding="utf-8") as handle:
+                handle.write("not-a-sha\n")
+            checks = desk_doctor.check_repository(root)
+            self.assertEqual(self.named(checks, "setup pin").status, "FAIL")
+            with self.isolated_doctor():
+                head_check = desk_doctor.check_install_head(root)
+            self.assertEqual(head_check.status, "FAIL", head_check)
 
     def test_missing_skill_is_named(self):
         """`expected 17, found 16` left the user diffing the runbook by hand."""

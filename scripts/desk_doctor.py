@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 from dataclasses import asdict, dataclass
 
@@ -46,6 +47,11 @@ REQUIRED_DESK_DIRS = (
     "journal/incidents",
     "watch",
 )
+PIN_RE = re.compile(r"^[0-9a-f]{40}$")
+IN_TREE_PIN_FILE = os.path.join("config", "install-pin.txt")
+# Operator pin lives outside the checkout so a commit never has to name its own hash.
+DEFAULT_OPERATOR_PIN_FILE = "/etc/hypergrok/install-pin.txt"
+OPERATOR_PIN_ENV = "HYPERGROK_INSTALL_PIN"
 
 
 @dataclass(frozen=True)
@@ -149,7 +155,112 @@ def skill_bytes(root: str) -> Check:
     return Check("FAIL", "skill bytes", f"{matched} of {len(claimed)} match the reviewed bytes; {'; '.join(named)}")
 
 
-def check_repository(root: str) -> list[Check]:
+def parse_pin(value: str, source: str) -> str:
+    pin = (value or "").strip().lower()
+    if not PIN_RE.fullmatch(pin):
+        raise ValueError(f"{source} must contain a 40-character commit SHA")
+    return pin
+
+
+def read_pin_file(path: str) -> str:
+    with open(path, encoding="utf-8") as handle:
+        return parse_pin(handle.read(), path)
+
+
+def read_in_tree_pin(root: str) -> str | None:
+    path = os.path.join(root, IN_TREE_PIN_FILE)
+    if not os.path.isfile(path):
+        return None
+    return read_pin_file(path)
+
+
+def git_head(root: str) -> str | None:
+    """Return this checkout's HEAD, or None when git cannot name it."""
+    try:
+        completed = subprocess.run(
+            ["git", "-C", root, "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if completed.returncode != 0:
+        return None
+    head = completed.stdout.strip().lower()
+    return head if PIN_RE.fullmatch(head) else None
+
+
+def resolve_operator_pin(pin_file: str | None = None) -> tuple[str | None, str | None, str | None]:
+    """Return (pin, source, error). pin is None when no operator pin is configured.
+
+    Order: --pin-file, then HYPERGROK_INSTALL_PIN (SHA or file path), then
+    /etc/hypergrok/install-pin.txt when that file exists. The in-tree pin is
+    not an operator pin: a commit cannot store its own hash.
+    """
+    if pin_file:
+        try:
+            return read_pin_file(pin_file), pin_file, None
+        except (OSError, ValueError) as exc:
+            return None, pin_file, str(exc)
+    env_value = os.environ.get(OPERATOR_PIN_ENV, "").strip()
+    if env_value:
+        if PIN_RE.fullmatch(env_value.lower()):
+            return env_value.lower(), OPERATOR_PIN_ENV, None
+        try:
+            return read_pin_file(env_value), env_value, None
+        except (OSError, ValueError) as exc:
+            return None, OPERATOR_PIN_ENV, f"{OPERATOR_PIN_ENV} is not a commit SHA or readable pin file: {exc}"
+    if os.path.isfile(DEFAULT_OPERATOR_PIN_FILE):
+        try:
+            return read_pin_file(DEFAULT_OPERATOR_PIN_FILE), DEFAULT_OPERATOR_PIN_FILE, None
+        except (OSError, ValueError) as exc:
+            return None, DEFAULT_OPERATOR_PIN_FILE, str(exc)
+    return None, None, None
+
+
+def check_install_head(root: str, pin_file: str | None = None) -> Check:
+    """Compare git rev-parse HEAD with the pin this machine is supposed to run.
+
+    An operator pin (--pin-file, HYPERGROK_INSTALL_PIN, or
+    /etc/hypergrok/install-pin.txt) must match HEAD or the check fails. With no
+    operator pin, HEAD is still compared with config/install-pin.txt: a match
+    passes, a mismatch warns because that file names a reviewed commit and
+    cannot equal the later commit that updates the pin.
+    """
+    operator_pin, source, error = resolve_operator_pin(pin_file)
+    if error:
+        return Check("FAIL", "install HEAD", error)
+    head = git_head(root)
+    if operator_pin:
+        if head is None:
+            return Check("FAIL", "install HEAD", f"cannot read git HEAD to compare with operator pin from {source}")
+        if head == operator_pin:
+            return Check("PASS", "install HEAD", f"HEAD {head} matches operator pin from {source}")
+        return Check("FAIL", "install HEAD", f"HEAD {head} does not match operator pin {operator_pin} from {source}")
+
+    try:
+        in_tree = read_in_tree_pin(root)
+    except (OSError, ValueError) as exc:
+        return Check("FAIL", "install HEAD", f"cannot read {IN_TREE_PIN_FILE}: {exc}")
+    if in_tree is None:
+        if head is None:
+            return Check("SKIP", "install HEAD", "no git HEAD and no install pin to compare")
+        return Check("WARN", "install HEAD", f"HEAD {head} was not compared; no operator pin and no {IN_TREE_PIN_FILE}")
+    if head is None:
+        return Check("SKIP", "install HEAD", f"cannot read git HEAD; in-tree pin is {in_tree}")
+    if head == in_tree:
+        return Check("PASS", "install HEAD", f"HEAD {head} matches {IN_TREE_PIN_FILE}")
+    return Check(
+        "WARN",
+        "install HEAD",
+        f"HEAD {head} does not match in-tree pin {in_tree}; that file names the reviewed install commit and cannot store this tree's own hash. "
+        f"Set --pin-file, {OPERATOR_PIN_ENV}, or {DEFAULT_OPERATOR_PIN_FILE} to the commit this machine should run",
+    )
+
+
+def check_repository(root: str, pin_file: str | None = None) -> list[Check]:
     checks = []
     # `plugin.json` is the release this checkout claims to be. Every other
     # release fact is read against it rather than against a constant here: a
@@ -180,20 +291,28 @@ def check_repository(root: str) -> list[Check]:
             checks.append(Check("FAIL", "setup pin", "no manifest version to check the pin against"))
         else:
             pinned = f"--branch {expected_tag}" in setup
-            pin_path = os.path.join(root, "config", "install-pin.txt")
+            pin_path = os.path.join(root, IN_TREE_PIN_FILE)
+            pin_error = None
             if os.path.isfile(pin_path):
-                with open(pin_path, encoding="utf-8") as pin_file:
-                    pin = pin_file.read().strip()
-                if re.fullmatch(r"[0-9a-f]{40}", pin) and f"git checkout {pin}" in setup:
-                    pinned = True
-            detail = expected_tag if pinned and f"--branch {expected_tag}" in setup else "the commit in config/install-pin.txt"
-            checks.append(result(pinned, "setup pin", detail, f"SETUP.md does not pin {expected_tag} or the install SHA; this checkout is a half-updated release"))
+                try:
+                    pin = read_pin_file(pin_path)
+                except (OSError, ValueError) as exc:
+                    pin_error = f"cannot read {IN_TREE_PIN_FILE}: {exc}"
+                else:
+                    if f"git checkout {pin}" in setup:
+                        pinned = True
+            if pin_error:
+                checks.append(Check("FAIL", "setup pin", pin_error))
+            else:
+                detail = expected_tag if pinned and f"--branch {expected_tag}" in setup else f"the commit in {IN_TREE_PIN_FILE}"
+                checks.append(result(pinned, "setup pin", detail, f"SETUP.md does not pin {expected_tag} or the install SHA; this checkout is a half-updated release"))
     except OSError as exc:
         checks.append(Check("FAIL", "setup pin", f"cannot read SETUP.md: {exc}"))
 
     required = ("scripts/check.sh", "scripts/desk_doctor.py", "scripts/opening_bell.py", "skills/hypergrok-bootstrap/SKILL.md")
     missing = [path for path in required if not os.path.isfile(os.path.join(root, path))]
     checks.append(result(not missing, "release files", "bootstrap, doctor and demo present", f"missing: {', '.join(missing)}"))
+    checks.append(check_install_head(root, pin_file))
     return checks
 
 
@@ -267,6 +386,7 @@ def main(argv=None) -> int:
     parser.add_argument("--desk-root", help="also validate a prepared trading-desk directory")
     add_network_arguments(parser)
     parser.add_argument("--offline", action="store_true", help="skip the public connectivity check")
+    parser.add_argument("--pin-file", help="operator pin file with the commit SHA this machine should be running")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     if args.schema:
@@ -278,7 +398,7 @@ def main(argv=None) -> int:
     base_url, network = network_settings(args, parser)
 
     try:
-        checks = check_repository(os.path.abspath(args.repo_root))
+        checks = check_repository(os.path.abspath(args.repo_root), pin_file=args.pin_file)
         if args.desk_root:
             checks.extend(check_workspace(os.path.abspath(args.desk_root)))
         checks.append(Check("SKIP", "public API", "offline mode") if args.offline else check_public_api(base_url, args.timeout))
