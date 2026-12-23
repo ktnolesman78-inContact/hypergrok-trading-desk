@@ -18,7 +18,7 @@
     "hypergrok-bootstrap"
   ],
   "skills": [
-    {"name": "desk-execution-protocol", "path": "skills/desk-execution-protocol/SKILL.md", "sha256": "781483a52c0f4acfe82f8ba05913cae6ac5a42248f7883640ebac29fa65c4db7"},
+    {"name": "desk-execution-protocol", "path": "skills/desk-execution-protocol/SKILL.md", "sha256": "6f73df0c0631b5821054a432ea0ca47d7c5827d7a89c5fd8383f3c56ba8a0b9c"},
     {"name": "desk-incident-response", "path": "skills/desk-incident-response/SKILL.md", "sha256": "a9547e07db8140ebf44891df90bfe84eb911e15f54ec671ebc1fbd8a58352206"},
     {"name": "desk-monitoring", "path": "skills/desk-monitoring/SKILL.md", "sha256": "8c14a69636595ffc33df0a53132915d24ff35a648d7e8b1329cb87477a2f9cf0"},
     {"name": "desk-operating-model", "path": "skills/desk-operating-model/SKILL.md", "sha256": "1267f3e36b4ea2a12c778dc031729d818f7d693f7a0db1a2d3ff7d37cfff9f57"},

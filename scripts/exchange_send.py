@@ -243,8 +243,26 @@ def _position_risk_usd(position):
     return abs(size_n * (entry_n - stop_n))
 
 
+def _reduce_only(payload):
+    return payload.get("reduce_only") is True or payload.get("reduceOnly") is True
+
+
+def require_entry_stop(action, payload):
+    """New risk needs a stop. Cancels, leverage, and reduce-only closes do not."""
+    if action not in ("order", "modify") or _reduce_only(payload):
+        return
+    if payload.get("stop_px", payload.get("stop")) is None:
+        raise PolicyError("risk", "order and modify need stop_px unless reduce_only is true")
+
+
 def check_pct_risk(action, payload, status, caps):
-    """Refuse a send whose stop risk exceeds the percent caps when equity is known."""
+    """Refuse a risk-adding send whose stop risk exceeds the percent caps.
+
+    Cancels, leverage changes and reduce-only orders skip this check so a desk
+    that is over its open-risk cap, or missing equity, can still de-risk.
+    """
+    if action in ("cancel", "leverage") or (action in ("order", "modify") and _reduce_only(payload)):
+        return
     equity_raw = status.get("equity_usd")
     if equity_raw is None:
         raise PolicyError("risk", "desk status has no equity_usd; record it before a send")
@@ -254,13 +272,10 @@ def check_pct_risk(action, payload, status, caps):
     open_risk = Decimal("0")
     for position in status.get("open_positions") or []:
         open_risk += _position_risk_usd(position)
-    trade_risk = Decimal("0")
-    if action in ("order", "modify"):
-        stop = payload.get("stop_px", payload.get("stop"))
-        if stop is not None:
-            price = payload.get("limit_px", payload.get("mark_px"))
-            size = _decimal(payload.get("sz"), "sz")
-            trade_risk = abs(size * (_decimal(price, "price") - _decimal(stop, "stop")))
+    stop = payload.get("stop_px", payload.get("stop"))
+    price = payload.get("limit_px", payload.get("mark_px"))
+    size = _decimal(payload.get("sz"), "sz")
+    trade_risk = abs(size * (_decimal(price, "price") - _decimal(stop, "stop")))
     if trade_risk > equity * caps["max_risk_per_trade_pct"] / Decimal("100"):
         raise PolicyError("risk", "this ticket exceeds the per-trade risk cap")
     if open_risk + trade_risk > equity * caps["max_total_open_risk_pct"] / Decimal("100"):
@@ -304,6 +319,7 @@ def authorize(args, payload):
     if notion > caps["max_notional_usd"]:
         raise PolicyError("notional", f"notional {notion} exceeds the cap of {caps['max_notional_usd']}")
     status = check_daily_loss(args.desk_root, caps["max_daily_loss_usd"])
+    require_entry_stop(args.action, payload)
     check_pct_risk(args.action, payload, status, caps)
     env_path = args.env_file or os.environ.get("HYPERGROK_ENV_FILE") or DEFAULT_ENV_FILE
     # Ambient secrets are ignored. A shared process environment must not supply the key.

@@ -42,6 +42,8 @@ sudo install -o root -g hypergrok -m 640 /dev/null /etc/hypergrok/install-pin.tx
 
 If `git rev-parse HEAD` is not that SHA, stop. Review `hooks/`, the manifests and `skills/hyperliquid-setup/SKILL.md` before enabling anything. The pin file records the commit to install. Checking it out is what makes `HEAD` equal that SHA.
 
+Once `/etc/hypergrok/install-pin.txt` exists on a host, `scripts/desk_doctor.py` and `bash scripts/check.sh` run from any other checkout on that host FAIL the install HEAD check, because the default operator pin outranks the in-tree pin. Point `--pin-file` at a pin for that checkout, or run those commands only from the pinned tree.
+
 ## 3. Research only
 
 No key. Public data only. Testnet is the default for the read tools.
@@ -82,7 +84,7 @@ sudo -u hypergrok -H bash -lc '
 '
 ```
 
-Set `HYPERGROK_ENV_FILE=/etc/hypergrok/api-wallet.env` and `HYPERGROK_DESK_ROOT=/var/lib/hypergrok` for the hypergrok user's service, not in the repository. Record a daily PnL of `0` in the status file before the first send. Every send still needs Kevin's typed `APPROVED [strategy] [coin]` line plus the ticket id, written to an approval record outside the repo, and a Risk Officer PASS.
+Set `HYPERGROK_ENV_FILE=/etc/hypergrok/api-wallet.env` and `HYPERGROK_DESK_ROOT=/var/lib/hypergrok` for the hypergrok user's service, not in the repository. Record a daily PnL of `0` in the status file before the first send. Before any send that adds risk, refresh status with `--equity` and write each `open_positions` entry with `risk_usd` or with size, entry and stop. A new order or modify also needs `stop_px` unless `reduce_only` is true. Cancels, leverage changes and reduce-only closes skip the equity and open-risk gates so the desk can still de-risk. Every send still needs Kevin's typed `APPROVED [strategy] [coin]` line plus the ticket id, written to an approval record outside the repo, and a Risk Officer PASS.
 
 ## 5. Mainnet
 
@@ -104,11 +106,11 @@ Remove the file only when Kevin says trading may resume. `scripts/exchange_send.
 
 ## 7. Status file
 
-The dashboard reads `/var/lib/hypergrok/status/desk-status.json`. The copy at `status/desk-status.json` in the repo is the empty research template. Fields: `mode`, `network`, `open_positions`, `pnl`, `last_approval`, `kill_switch`. The send wrapper updates network, the last approval and the kill-switch flag. The desk writes positions and PnL after it reconciles.
+The dashboard reads `/var/lib/hypergrok/status/desk-status.json`. The copy at `status/desk-status.json` in the repo is the empty research template. Fields: `mode`, `network`, `open_positions`, `pnl`, `equity_usd`, `last_approval`, `kill_switch`. The send wrapper updates network, the last approval and the kill-switch flag. The desk writes positions, equity and PnL after it reconciles. A risk-adding send refuses when `equity_usd` is missing. Each `open_positions` entry needs `risk_usd`, or `sz`/`size`, `entry_px`/`entry` and `stop_px`/`stop`.
 
 ```bash
 sudo -u hypergrok python3 "$HOME/hypergrok-trading-desk/scripts/desk_status.py" \
-  --desk-root /var/lib/hypergrok --show
+  --desk-root /var/lib/hypergrok --daily-pnl 0 --equity 180 --positions '[]' --show
 ```
 
 ## 8. What not to do

@@ -47,7 +47,8 @@ REQUIRED_DESK_DIRS = (
     "journal/incidents",
     "watch",
 )
-PIN_RE = re.compile(r"^[0-9a-f]{40}$")
+# SHA-1 is 40 hex digits; SHA-256 repositories use 64. Either is a commit id.
+PIN_RE = re.compile(r"^[0-9a-f]{40}(?:[0-9a-f]{24})?$")
 IN_TREE_PIN_FILE = os.path.join("config", "install-pin.txt")
 # Operator pin lives outside the checkout so a commit never has to name its own hash.
 DEFAULT_OPERATOR_PIN_FILE = "/etc/hypergrok/install-pin.txt"
@@ -158,7 +159,7 @@ def skill_bytes(root: str) -> Check:
 def parse_pin(value: str, source: str) -> str:
     pin = (value or "").strip().lower()
     if not PIN_RE.fullmatch(pin):
-        raise ValueError(f"{source} must contain a 40-character commit SHA")
+        raise ValueError(f"{source} must contain a 40- or 64-character commit SHA")
     return pin
 
 

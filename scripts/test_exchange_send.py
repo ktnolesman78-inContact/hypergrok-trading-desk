@@ -38,6 +38,7 @@ class SendBoundaryTest(unittest.TestCase):
         self.payload = self.root / "order.json"
         self.payload.write_text(json.dumps({
             "coin": "ETH", "is_buy": True, "sz": "0.005", "limit_px": "3000",
+            "stop_px": "2900",
             "order_type": {"limit": {"tif": "Gtc"}}, "reduce_only": False,
         }), encoding="utf-8")
         self.caps = ROOT / "config" / "risk-caps.json"
@@ -124,7 +125,7 @@ class SendBoundaryTest(unittest.TestCase):
         self.assertEqual(caps["max_total_open_risk_pct"], exchange_send.Decimal("3"))
 
     def test_refuses_notional_and_leverage_above_the_caps(self):
-        payload = {"coin": "ETH", "is_buy": True, "sz": "0.1", "limit_px": "3000"}
+        payload = {"coin": "ETH", "is_buy": True, "sz": "0.1", "limit_px": "3000", "stop_px": "2900"}
         with self.assertRaises(exchange_send.PolicyError) as caught:
             exchange_send.authorize(self.args(), payload)
         self.assertEqual(caught.exception.code, "notional")
@@ -232,6 +233,50 @@ class SendBoundaryTest(unittest.TestCase):
         with self.assertRaises(exchange_send.PolicyError) as caught:
             exchange_send.authorize(self.args(), payload)
         self.assertEqual(caught.exception.code, "open_risk")
+
+    def _write_status(self, **fields):
+        status = self.desk / "status" / "desk-status.json"
+        document = json.loads(status.read_text(encoding="utf-8"))
+        document.update(fields)
+        status.write_text(json.dumps(document), encoding="utf-8")
+
+    def test_cancel_is_allowed_when_equity_is_missing_or_open_risk_is_over_the_cap(self):
+        payload = {"coin": "ETH", "oid": 1}
+        self._write_status(equity_usd=None)
+        decision = exchange_send.authorize(self.args(action="cancel", leverage=None), payload)
+        self.assertTrue(decision["ok"])
+        self._write_status(equity_usd=180, open_positions=[{"risk_usd": "6"}])
+        decision = exchange_send.authorize(self.args(action="cancel", leverage=None), payload)
+        self.assertTrue(decision["ok"])
+
+    def test_leverage_is_allowed_when_equity_is_missing_or_open_risk_is_over_the_cap(self):
+        payload = {"coin": "ETH", "leverage": 3, "is_cross": True}
+        self._write_status(equity_usd=None)
+        decision = exchange_send.authorize(self.args(action="leverage"), payload)
+        self.assertTrue(decision["ok"])
+        self._write_status(equity_usd=180, open_positions=[{"risk_usd": "6"}])
+        decision = exchange_send.authorize(self.args(action="leverage"), payload)
+        self.assertTrue(decision["ok"])
+
+    def test_reduce_only_order_is_not_gated_by_open_risk(self):
+        self._write_status(open_positions=[{"risk_usd": "6"}])
+        payload = json.loads(self.payload.read_text(encoding="utf-8"))
+        payload["reduce_only"] = True
+        payload["is_buy"] = False
+        decision = exchange_send.authorize(self.args(), payload)
+        self.assertTrue(decision["ok"])
+        payload.pop("stop_px")
+        decision = exchange_send.authorize(self.args(), payload)
+        self.assertTrue(decision["ok"])
+
+    def test_order_without_stop_is_refused_unless_reduce_only(self):
+        payload = json.loads(self.payload.read_text(encoding="utf-8"))
+        payload.pop("stop_px")
+        with self.assertRaises(exchange_send.PolicyError) as caught:
+            exchange_send.authorize(self.args(), payload)
+        self.assertEqual(caught.exception.code, "risk")
+        cancel = exchange_send.authorize(self.args(action="cancel", leverage=None), {"coin": "ETH", "oid": 1})
+        self.assertTrue(cancel["ok"])
 
 
 if __name__ == "__main__":

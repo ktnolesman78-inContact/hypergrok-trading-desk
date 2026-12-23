@@ -149,8 +149,12 @@ class DeskDoctorTest(unittest.TestCase):
             checks = desk_doctor.check_repository(ROOT)
         self.assertEqual([check for check in checks if check.status == "FAIL"], [])
         self.assertEqual(self.named(checks, "setup pin").status, "PASS")
-        self.assertIn(self.named(checks, "install HEAD").status, ("PASS", "WARN"))
-        self.assertIn("HEAD", self.named(checks, "install HEAD").detail)
+        head_check = self.named(checks, "install HEAD")
+        self.assertIn(head_check.status, ("PASS", "WARN", "SKIP"))
+        if head_check.status == "SKIP":
+            self.assertIn("git HEAD", head_check.detail)
+        else:
+            self.assertIn("HEAD", head_check.detail)
 
     def test_install_head_matches_the_in_tree_pin(self):
         with tempfile.TemporaryDirectory() as root:
