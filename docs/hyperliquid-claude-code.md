@@ -1,6 +1,6 @@
 # Hyperliquid trading desk for Claude Code
 
-HyperGrok turns Claude Code into a Hyperliquid trading desk: seven roles as subagents and seventeen agent skills for research, risk, execution and review. It is open source (MIT), starts read-only on public market data, and sends an order only for a ticket you approve by id, or one inside a [standing mandate](STANDING_MANDATE.md) you write yourself, with an API wallet you provide, which cannot withdraw.
+HyperGrok turns Claude Code into a Hyperliquid trading desk: seven roles as subagents and seventeen agent skills for research, risk, execution and review. It is open source (MIT), starts read-only on public market data, and sends an order only for a ticket Kevin approves with his typed `APPROVED [strategy] [coin]` line and the ticket id, with an API wallet you provide, which cannot withdraw. This fork has [no standing mandate](STANDING_MANDATE.md).
 
 ## Install
 
@@ -23,7 +23,7 @@ Then start with the desk's operating model:
 + **Seven roles as subagents** from `agents/`: Desk Lead, Market Analyst, Research Analyst, Strategist, Risk Manager, Execution Trader and Trade Reviewer. Only the Execution Trader writes to the exchange.
 + **The desk process** from `desk-operating-model`: load it before delegating work. The repository's `rules/` directory is declared for Cursor; Claude Code does not automatically load it as a plugin component.
 + **An exchange-write hook.** Claude Code asks for confirmation when a Bash command or a named script matches a Hyperliquid write. The hook does not follow imports or cover every possible route, and it cannot bind a send to a ticket. It supplements the ticket process and verified native approval coverage.
-+ **Optional standing mandate.** Claude Code is the one runtime where HyperGrok honours a [standing mandate](STANDING_MANDATE.md): a block you write yourself in `desk.md` with your network, account, markets and limits. With `HYPERGROK_DESK_ROOT` set and the mandate valid, the hook stays silent for order, cancel, modify and leverage writes it can match to the mandate and to a ticket with a Risk PASS. It keeps asking for everything else. A silent hook does not approve anything: your Claude Code permission rules still decide.
++ **No standing mandate.** This fork does not honour a [standing mandate](STANDING_MANDATE.md) or a standing approval, protective stops included. The hook never goes silent for a mandate, and `scripts/exchange_send.py` refuses unattended sends.
 
 ## First run, no keys
 
@@ -32,13 +32,13 @@ Ask the desk for a market brief, for example "Brief me on ETH". The reads use Hy
 ```bash
 git clone https://github.com/ktnolesman78-inContact/hypergrok-trading-desk.git
 cd hypergrok-trading-desk && git checkout 97a2948beac6d2c567bc410e34fac6fe86593f1c && git rev-parse --verify HEAD
-cd hypergrok-trading-desk
 python3 scripts/opening_bell.py --coin ETH
 ```
+This fork's read tools use Hyperliquid **testnet** unless told otherwise, and the report's second line names the network. Testnet prices, funding and depth are not the real market. Add `--mainnet` for a real-market read: `python3 scripts/opening_bell.py --coin ETH --mainnet`. It is still read-only and needs no key.
 
 ## When you want to trade
 
-Add a testnet API wallet first and practise with play money; add a mainnet one when you decide to trade real money. The desk only ever asks for an API wallet key from your own secret store, never a seed phrase or main-wallet key; see [`hyperliquid-setup`](../skills/hyperliquid-setup/SKILL.md). Every trade goes idea, evidence, Risk Manager sign-off, your approval by ticket id, one send, reconciliation, review. If you write a standing mandate, the approval step becomes the mandate check, and runs nobody is watching (`claude -p` from your own scheduler, or `/loop`) may send inside it. Read the [risk statement and setup](STANDING_MANDATE.md) first.
+Add a testnet API wallet first and practise with play money; add a mainnet one when you decide to trade real money. The desk only ever asks for an API wallet key from your own secret store, never a seed phrase or main-wallet key; see [`hyperliquid-setup`](../skills/hyperliquid-setup/SKILL.md). Every trade goes idea, evidence, Risk Manager sign-off, Kevin's typed `APPROVED [strategy] [coin]` line plus the ticket id, one send, reconciliation, review. Runs nobody is watching (`claude -p` from a scheduler, or `/loop`) cannot send: every live write needs Kevin's typed approval line and the ticket id. See [Standing mandate](STANDING_MANDATE.md).
 
 Perpetual futures can liquidate an account. HyperGrok is documentation and instructions, not financial advice.
 
