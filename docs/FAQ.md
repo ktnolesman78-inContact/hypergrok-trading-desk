@@ -34,7 +34,7 @@ Yes. Names and avatars are yours. To add a role, copy the shape of a file in `ag
 Routines can brief you, watch prices and funding, check the book and alert you. By default, sending waits for your approval by id. In Claude Code you can opt in to a [standing mandate](STANDING_MANDATE.md). This is a block you write in `desk.md` with your own markets and limits, and under it the desk may place orders without asking. Grok Bot and the other runtimes keep per-ticket approval.
 
 **Which network does market data come from?**
-The default public research source is mainnet, even when execution uses testnet. The Python tools accept `--testnet` for an explicit testnet read. Every report names its source network; testnet data never substitutes for mainnet execution checks.
+On this fork the Python read tools default to testnet. Pass `--mainnet` for a real-market read; `--testnet` is accepted and is the default. Every report names its source network; testnet data never substitutes for mainnet execution checks.
 
 **What if a send times out?**
 The Execution Trader treats the result as unknown and does not resend. It checks by client order id; a missing order is insufficient because the original request may still arrive. It waits until the send's `expiresAfter` deadline has passed, checks again and reports whether execution is confirmed or remains unconfirmed. Any replacement requires fresh approval. Without an expiry, it cannot prove the original is incapable of arriving.

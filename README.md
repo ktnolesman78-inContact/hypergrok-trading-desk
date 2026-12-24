@@ -15,6 +15,8 @@
 
 <p align="center"><a href="https://andrewwilkinson.io/tools/hypergrok/">HyperGrok product page</a></p>
 
+> **This is Kevin's fork** of [galleonlabs/hypergrok-trading-desk](https://github.com/galleonlabs/hypergrok-trading-desk). The badges above, the product page, and the release, Discussions, issue and star-history links further down belong to the upstream project, not this fork. This fork's own rules are in [Standing mandate](docs/STANDING_MANDATE.md), [`config/risk-caps.json`](config/risk-caps.json) and [`DEPLOY-HERMES.md`](DEPLOY-HERMES.md).
+
 <p align="center">Works in <a href="#start">Grok Bot</a> · <a href="docs/hyperliquid-claude-code.md">Claude Code</a> · <a href="docs/hyperliquid-cursor.md">Cursor</a> · <a href="docs/hyperliquid-codex.md">Codex</a> · <a href="docs/hyperliquid-gemini-cli.md">Gemini CLI</a> · <a href="docs/hyperliquid-grok-build.md">Grok Build</a></p>
 
 HyperGrok turns your AI agents into a Hyperliquid trading desk. Seven roles take each trade from your idea through evidence, risk sign-off, your approval, one send and review. It starts on public market data with no keys. Trading needs your own Hyperliquid API wallet, which cannot withdraw, and by default every order waits for a ticket you approve.
@@ -24,7 +26,6 @@ HyperGrok turns your AI agents into a Hyperliquid trading desk. Seven roles take
 ```bash
 git clone https://github.com/ktnolesman78-inContact/hypergrok-trading-desk.git
 cd hypergrok-trading-desk && git checkout 97a2948beac6d2c567bc410e34fac6fe86593f1c && git rev-parse --verify HEAD
-cd hypergrok-trading-desk
 python3 scripts/opening_bell.py --coin ETH
 ```
 
@@ -33,6 +34,8 @@ To find the venue for a ticker, run `python3 scripts/opening_bell.py --find TSLA
 For an agent or shell pipeline, add `--json`. Run `python3 scripts/opening_bell.py --schema` to inspect the output fields and exit codes offline.
 
 A live ETH snapshot from Hyperliquid's public `/info` endpoint: price, funding, open interest, spread and depth. No wallet, account or key; only Python 3's standard library.
+
+This fork's read tools use Hyperliquid **testnet** unless told otherwise, and the report's second line names the network. Testnet prices, funding and depth are not the real market. Add `--mainnet` for a real-market read: `python3 scripts/opening_bell.py --coin ETH --mainnet`. It is still read-only and needs no key.
 
 <p align="center">
   <img src="assets/opening-bell.gif" width="800" alt="Recorded output of python3 scripts/opening_bell.py --coin ETH showing a sourced market snapshot with prices, funding and book depth.">

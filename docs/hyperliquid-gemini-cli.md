@@ -27,7 +27,6 @@ Ask for a market brief, for example "Brief me on ETH". The reads use Hyperliquid
 ```bash
 git clone https://github.com/ktnolesman78-inContact/hypergrok-trading-desk.git
 cd hypergrok-trading-desk && git checkout 97a2948beac6d2c567bc410e34fac6fe86593f1c && git rev-parse --verify HEAD
-cd hypergrok-trading-desk
 python3 scripts/opening_bell.py --coin ETH
 ```
 
